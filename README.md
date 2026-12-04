@@ -6,9 +6,9 @@ Accept Bitcoin, Ethereum, USDT, USDC, Solana and other cryptocurrency payments i
 ### Requirements:
 
 ```
-PHP >= 7.2
-WordPress >= 5.8
-WooCommerce >= 5.8
+PHP >= 7.4
+WordPress >= 7.0
+WooCommerce >= 11.1
 ```
 
 ### Description
@@ -359,6 +359,9 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 * Translation updates
 
 #### 1.6.3
+* Bugfixes
+
+#### 1.6.4
 * Bugfixes
 
 ### Upgrade Notice

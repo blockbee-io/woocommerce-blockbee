@@ -1,12 +1,12 @@
 === BlockBee Cryptocurrency Payment Gateway for WooCommerce ===
 Contributors: blockbee
 Tags: crypto payments, bitcoin, usdt, usdc, stablecoin
-Requires at least: 5.8
-Tested up to: 7.0
-Stable tag: 1.6.3
-Requires PHP: 7.2
-WC requires at least: 5.8
-WC tested up to: 10.9.3
+Requires at least: 7.0
+Tested up to: 7.1.5
+Stable tag: 1.6.4
+Requires PHP: 7.4
+WC requires at least: 11.1
+WC tested up to: 11.3.1
 License: MIT
 
 Accept Bitcoin, Ethereum, USDT, USDC, Solana and other cryptocurrency payments in WooCommerce, paid straight to your own wallet.
@@ -366,6 +366,9 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 * Translation updates
 
 = 1.6.3 =
+* Bugfixes
+
+= 1.6.4 =
 * Bugfixes
 
 == Upgrade Notice ==

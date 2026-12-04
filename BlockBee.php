@@ -3,12 +3,12 @@
 Plugin Name: BlockBee Cryptocurrency Payment Gateway for WooCommerce
 Plugin URI: https://docs.blockbee.io/get-started/woocommerce
 Description: Accept cryptocurrency payments on your WooCommerce website
-Version: 1.6.3
-Requires at least: 5.8
-Tested up to: 7.0
-WC requires at least: 5.8
-WC tested up to: 10.9.3
-Requires PHP: 7.2
+Version: 1.6.4
+Requires at least: 7.0
+Tested up to: 7.1.5
+WC requires at least: 11.1
+WC tested up to: 11.3.1
+Requires PHP: 7.4
 Author: BlockBee
 Author URI: https://blockbee.io/
 License: MIT
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly.
 }
 
-define('BLOCKBEE_PLUGIN_VERSION', '1.6.3');
+define('BLOCKBEE_PLUGIN_VERSION', '1.6.4');
 define('BLOCKBEE_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('BLOCKBEE_PLUGIN_URL', plugin_dir_url(__FILE__));
 
