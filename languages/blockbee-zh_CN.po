@@ -441,22 +441,17 @@ msgid ""
 "Addresses must be set on the dashboard."
 msgstr "选择您希望接受的硬币。按住CTRL键并单击以选择多个。地址必须在仪表板上设置。"
 
-#: controllers/BlockBee.php:352
-#| msgid ""
-#| "Selects the amount of time the user has to pay for the order. %1$s When this"
-#| " time is over, order will be marked as \"Cancelled\" and every paid value "
-#| "will be ignored. %1$s %2$s Notice: %3$s If the user still sends money to the"
-#| " generated address, value will still be redirected to you. %1$s %4$s "
-#| "Warning: %3$s We do not advice more than 1 Hour."
+#: controllers/BlockBee.php:497
+#, php-format
 msgid ""
-"Selects the amount of time the user has to  pay for the order. %1$s When "
-"this time is over, order will be marked as \"Cancelled\" and every paid "
-"value will be ignored. %1$s %2$s Notice: %3$s If the user still sends money "
-"to the generated address, value will still be redirected to you. %1$s %4$s "
-"Warning: %3$s We do not advice more than 1 Hour."
+"Set how long customers have to pay for an order. %1$s When the time runs "
+"out, the order is marked as \"Cancelled\" and any payments are ignored. %1$s"
+" %2$s Notice: %3$s Funds sent to the generated address are still forwarded "
+"to you. %1$s %4$s Warning: %3$s We do not recommend a timeout longer than 1 "
+"hour."
 msgstr ""
-"选择用户支付订单的时间。%1$s 当此时间结束时，订单将标记为“已取消”，并且每个已支付的值都将被忽略。%1$s %2$s 注意： %3$s "
-"如果用户仍然向生成的地址发送资金，则资金仍将被重定向到您。%1$s %4$s 警告： %3$s 我们不建议超过1小时。"
+"设置客户支付订单的时限。%1$s 超时后，订单会被标记为“已取消”，系统将不再计入任何付款。%1$s %2$s 注意：%3$s "
+"发送至所生成地址的资金仍会转给您。%1$s %4$s 警告：%3$s 不建议将付款时限设为超过 1 小时。"
 
 #: controllers/BlockBee.php:317
 #| msgid ""
@@ -624,3 +619,6 @@ msgstr ""
 "加密货币总额不可用：已记录 %1$s %2$s 的支付（TXID：%3$s），订单尚未完成。当有"
 "效总额可用且已确认的支付足以覆盖时，订单将完成，这可能需要另一次已确认的回调"
 "或“检查回调”按钮。"
+
+msgid "Please complete your payment using the details below."
+msgstr "请使用以下信息完成付款。"

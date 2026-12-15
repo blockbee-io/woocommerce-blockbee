@@ -166,6 +166,16 @@ If there's anything else you need that is not covered on those pages, please get
 
 The easiest and fastest way is via our live chat on our [website](https://blockbee.io) or via our [contact form](https://blockbee.io/contacts/).
 
+### Screenshots
+
+1. Payment page with the amount and Bitcoin address
+2. Choosing a cryptocurrency at checkout
+3. QR codes with and without the amount on mobile
+4. Partial payment and remaining balance
+5. Waiting for network confirmation
+6. Payment confirmed
+7. QR code, color scheme and order settings
+
 ### Changelog 
 
 #### 1.0.0
@@ -364,4 +374,18 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 #### 1.6.4
 * Bugfixes
 
+#### 2.0.0
+* Redesigned payment page
+* Payment details now appear before the order details
+* QR codes now appear automatically
+* Improved the cryptocurrency selector at checkout
+* Improved payment status and transaction history updates
+* Improved stylesheet loading on the payment page
+* Removed the plugin’s dependency on jQuery
+* Translation updates
+* Minor bugfixes
+
 ### Upgrade Notice
+
+#### 2.0.0
+* Redesigned payment page. The “QR Code by default” setting was removed. Available QR codes now appear automatically while payment is due.

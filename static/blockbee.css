@@ -1,623 +1,1152 @@
-.blockbee_payment-panel {
-    max-width: 700px;
-    width: 100%;
-    margin: 60px auto;
+/* BlockBee Payment Receipt & Payment History — Scoped Hosted-Style Component CSS */
+@font-face {
+    font-family: "BlockBee Poppins";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("./fonts/poppins-latin-400-normal.woff2") format("woff2");
 }
 
-.blockbee_payment_details {
-    display: flex;
-    width: 100%;
-    justify-content: center;
-    flex-direction: column;
+@font-face {
+    font-family: "BlockBee Poppins";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("./fonts/poppins-latin-500-normal.woff2") format("woff2");
 }
 
-.blockbee_details_copy {
-    padding: 7px 10px;
-    margin: 0 5px;
-    background: #e0e0e0 !important;
-    font-weight: bold;
-    color: #000 !important;
-    border: 0;
-}
-
-.blockbee_details_box {
-    width: 100%;
-}
-
-.blockbee_details_text {
-    text-align: center;
+@font-face {
+    font-family: "BlockBee Poppins";
+    font-style: normal;
     font-weight: 600;
-    font-size: 18px;
-    letter-spacing: .045em;
+    font-display: swap;
+    src: url("./fonts/poppins-latin-600-normal.woff2") format("woff2");
 }
 
-.blockbee_qrcode_wrapper {
-    max-width: 100%;
-    margin: 0 auto 26px;
+@font-face {
+    font-family: "BlockBee Poppins";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("./fonts/poppins-latin-700-normal.woff2") format("woff2");
 }
 
-.blockbee_qrcode_wrapper .inner-wrapper {
-    background: #FFF;
-    border-radius: 15px;
-    padding: 10px 10px 0 10px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
+@keyframes blockbee-qr-border-spin {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg);
+    }
+    to {
+        transform: translate(-50%, -50%) rotate(360deg);
+    }
 }
 
-.blockbee_qrcode_wrapper .inner-wrapper img {
-    mix-blend-mode: multiply;
-}
+.blockbee_payment-panel {
+    --bb-font: "BlockBee Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --bb-surface: #ffffff;
+    --bb-surface-muted: #f5f5f4;
+    --bb-surface-hover: #e7e5e4;
+    --bb-tab-active-bg: #ffffff;
+    --bb-tab-active-border: #d6d3d1;
+    --bb-fg: #292524;
+    --bb-fg-secondary: #44403c;
+    --bb-fg-muted: #57534e;
+    --bb-border: #d6d3d1;
+    --bb-border-subtle: #e7e5e4;
+    --bb-qr-grad-1: #f9c310;
+    --bb-qr-grad-2: #c79a05;
+    --bb-accent-soft: #fefce8;
+    --bb-accent-border: #fde047;
+    --bb-accent-text: #713f12;
+    --bb-focus: #a16207;
+    --bb-focus-ring: rgba(199, 154, 5, 0.35);
+    --bb-success: #15803d;
+    --bb-success-soft: #f0fdf4;
+    --bb-success-border: #bbf7d0;
+    --bb-success-ring: rgba(21, 128, 61, 0.2);
+    --bb-danger: #b91c1c;
+    --bb-danger-soft: #fef2f2;
+    --bb-danger-border: #fecaca;
+    --bb-tooltip-bg: #292524;
+    --bb-tooltip-fg: #fafaf9;
+    --bb-radius-card: 10px;
+    --bb-radius-md: 8px;
+    --bb-radius-sm: 6px;
+    --bb-shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 4px 14px rgba(28, 25, 23, 0.05);
+    --bb-shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
 
-.blockbee_qrcode_buttons {
-    display: flex;
-    flex-direction: row;
-    margin-left: -10px;
-    margin-right: -10px;
-    margin-top: 10px;
-}
-
-.blockbee_qrcode_buttons button {
-    display: inline-block;
+    max-width: 800px;
     width: 100%;
-    height: 42px;
-    font-size: 12px;
-    line-height: 1;
-    letter-spacing: .045em;
-    background: #E0E0E0 !important;
-    color: #000 !important;
-    border: 0 !important;
+    margin: 24px auto;
+    padding: 24px;
+    background-color: var(--bb-surface);
+    color: var(--bb-fg);
+    border: 1px solid var(--bb-border);
+    border-radius: var(--bb-radius-card);
+    box-shadow: var(--bb-shadow-card);
+    font-family: var(--bb-font);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+    overflow-wrap: break-word;
+    box-sizing: border-box;
 }
 
-.blockbee_qrcode_buttons button.active {
-    background-color: #FFF !important;
-    color: #000;
-    box-shadow: none !important;
+.blockbee_payment-panel *,
+.blockbee_payment-panel *::before,
+.blockbee_payment-panel *::after {
+    box-sizing: border-box;
 }
 
-.blockbee_details_input {
-    position: relative;
+.blockbee_payment-panel .blockbee_payment_details {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+}
+
+.blockbee_payment-panel .blockbee_payments_wrapper {
+    width: 100%;
+    min-width: 0;
+}
+
+.blockbee_payment-panel p.blockbee_payment_prompt {
     display: block;
-    height: 75px;
-    background-color: #fff;
-    border-radius: 50px;
-    margin: 26px 0;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    margin: 0 0 18px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--bb-fg);
 }
 
-.blockbee_details_input .blockbee_copy .blockbee_tooltip {
-    left: 25%;
+.blockbee_payment-panel p.blockbee_payment_prompt[hidden] {
+    display: none !important;
 }
 
-.blockbee_details_input span {
-    font-size: 18px;
+/* Theme button override protection scoped strictly to receipt controls */
+:is(#blockbee_payment_section.blockbee_payment-panel, .blockbee_payment-panel.blockbee_payment-panel) button:is(.blockbee_details_copy, .blockbee_copy_icon, .blockbee_qrcode_btn) {
+    background-color: var(--bb-btn-bg) !important;
+    color: var(--bb-btn-fg) !important;
+    border-color: var(--bb-btn-border, transparent) !important;
+    background-image: none !important;
+    text-decoration: none !important;
+    font-family: inherit !important;
+}
+
+:is(#blockbee_payment_section.blockbee_payment-panel, .blockbee_payment-panel.blockbee_payment-panel) button.blockbee_details_copy > span:not(.blockbee_tooltip):not(.blockbee_copy_affordance),
+:is(#blockbee_payment_section.blockbee_payment-panel, .blockbee_payment-panel.blockbee_payment-panel) button.blockbee_details_copy b {
+    color: inherit !important;
+}
+
+/* Main layout: mobile-first stacked (details first, centered QR below) */
+.blockbee_payment-panel .blockbee_payments_main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    width: 100%;
+    min-width: 0;
+}
+
+.blockbee_payment-panel .blockbee_details_box {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Plain 20px bold coin/network heading with inline loader */
+.blockbee_payment-panel .blockbee_details_heading {
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-weight: 600;
-    height: 100%;
-    padding: 0 8%;
-    line-height: 20px;
-    white-space: normal;
-    line-break: anywhere;
+    gap: 8px;
+    min-width: 0;
 }
 
-.blockbee_min_amount {
-    text-align: center;
-    margin-top: 6px;
-    font-size: 13px;
-    opacity: .8;
-    margin-bottom: 20px;
-    line-break: anywhere;
+.blockbee_payment-panel .blockbee_coin_heading {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--bb-fg);
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.blockbee_copy {
+.blockbee_payment-panel .blockbee_loader {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    background-image: url(./files/blockbee_loader.svg);
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/* Amount copy tile + fiat below */
+.blockbee_payment-panel .blockbee_details_text {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    text-align: left;
+    min-width: 0;
+}
+
+.blockbee_payment-panel .blockbee_copy {
     position: relative;
+    cursor: pointer;
+    font-family: inherit;
 }
 
-.blockbee_copy .blockbee_copy_icon_tooltip {
-    visibility: hidden;
-    width: 100px;
-    background-color: rgba(66, 66, 66, .8);
-    color: #fff;
-    text-align: center;
-    border-radius: 6px;
-    padding: 5px 0 !important;
-    position: absolute;
-    z-index: 1;
-    bottom: 150%;
-    left: 50%;
-    margin-left: -50px;
+.blockbee_payment-panel .blockbee_icon_svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    opacity: 1;
+}
+
+.blockbee_payment-panel .blockbee_icon_svg :is(rect, path) {
+    fill: none;
+    stroke: currentColor;
+}
+
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_glyph {
+    opacity: 1;
+    transition: none;
+}
+
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_glyph :is(rect, path) {
+    opacity: 1;
+}
+
+.blockbee_payment-panel .blockbee_copy .blockbee_check_glyph {
     opacity: 0;
-    transition: opacity 0.3s;
-    font-size: 14px;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: none;
 }
 
-.blockbee_copy .blockbee_copy_icon_tooltip::after {
+.blockbee_payment-panel .blockbee_copy.is-copied .blockbee_copy_glyph {
+    opacity: 0;
+    transition: none;
+}
+
+.blockbee_payment-panel .blockbee_copy.is-copied .blockbee_check_glyph {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    color: var(--bb-success);
+    stroke: var(--bb-success);
+    transition: stroke-dashoffset 200ms ease;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    width: 100%;
+    min-height: 44px;
+    max-width: 100%;
+    margin: 0;
+    padding: 8px 12px;
+    --bb-btn-bg: var(--bb-surface-muted);
+    --bb-btn-fg: var(--bb-fg);
+    --bb-btn-border: var(--bb-border-subtle);
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--bb-radius-sm);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    box-shadow: var(--bb-shadow-sm);
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy:is(:hover, :active) {
+    --bb-btn-bg: var(--bb-surface-hover);
+    --bb-btn-fg: var(--bb-fg);
+    --bb-btn-border: var(--bb-border);
+}
+
+.blockbee_payment-panel button.blockbee_details_copy:focus-visible {
+    outline: 2px solid var(--bb-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--bb-focus-ring);
+}
+
+.blockbee_payment-panel button.blockbee_details_copy.is-copied {
+    --bb-btn-border: var(--bb-success);
+    box-shadow: 0 0 0 2px var(--bb-success-ring);
+}
+
+.blockbee_payment-panel button.blockbee_details_copy > span:not(.blockbee_tooltip) {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy .blockbee_value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy .blockbee_ticker,
+.blockbee_payment-panel button.blockbee_details_copy .blockbee_ticker b {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy .blockbee_copy_affordance {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    align-self: center;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    opacity: 0.72;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy:is(:hover, :focus-visible) .blockbee_copy_affordance,
+.blockbee_payment-panel button.blockbee_details_copy.is-copied .blockbee_copy_affordance {
+    opacity: 1;
+}
+
+.blockbee_payment-panel button.blockbee_details_copy.is-copied .blockbee_copy_affordance {
+    color: var(--bb-success) !important;
+}
+
+.blockbee_payment-panel .blockbee_fiat_equiv {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--bb-fg-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Address label + muted address copy tile */
+.blockbee_payment-panel .blockbee_address_section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.blockbee_payment-panel .blockbee_address_label {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--bb-fg);
+    text-transform: lowercase;
+}
+
+.blockbee_payment-panel .blockbee_address_label::first-letter {
+    text-transform: uppercase;
+}
+
+.blockbee_payment-panel .blockbee_details_input {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 6px 6px 12px;
+    background-color: var(--bb-surface-muted);
+    color: var(--bb-fg);
+    border: 1px solid var(--bb-border-subtle);
+    border-radius: var(--bb-radius-sm);
+    box-shadow: var(--bb-shadow-sm);
+}
+
+.blockbee_payment-panel .blockbee_details_input > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--bb-fg);
+    white-space: normal;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+}
+
+.blockbee_payment-panel button.blockbee_copy_icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+    border-radius: 4px;
+    border-width: 1px;
+    border-style: solid;
+    --bb-btn-bg: transparent;
+    --bb-btn-fg: var(--bb-fg-muted);
+    --bb-btn-border: transparent;
+    box-shadow: none;
+    text-transform: none;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.blockbee_payment-panel button.blockbee_copy_icon:is(:hover, :active) {
+    --bb-btn-bg: var(--bb-surface-hover);
+    --bb-btn-fg: var(--bb-fg);
+    --bb-btn-border: var(--bb-border);
+}
+
+.blockbee_payment-panel button.blockbee_copy_icon:focus-visible {
+    outline: 2px solid var(--bb-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--bb-focus-ring);
+}
+
+.blockbee_payment-panel button.blockbee_copy_icon.is-copied {
+    --bb-btn-bg: var(--bb-success-soft);
+    --bb-btn-fg: var(--bb-success);
+    --bb-btn-border: var(--bb-success-border);
+}
+
+/* Tooltips — visible on hover/focus AND always visible on click/touch via .is-copied / inline block */
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_icon_tooltip {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 20;
+    bottom: calc(100% + 8px);
+    right: 0;
+    left: auto;
+    transform: none;
+    width: max-content;
+    max-width: 160px;
+    padding: 5px 10px;
+    border-radius: var(--bb-radius-sm);
+    background-color: var(--bb-tooltip-bg);
+    color: var(--bb-tooltip-fg);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    transition: opacity 150ms ease, visibility 150ms ease;
+}
+
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_icon_tooltip::after {
     content: "";
     position: absolute;
     top: 100%;
-    left: 50%;
-    margin-left: -5px;
+    right: 12px;
+    left: auto;
     border-width: 5px;
     border-style: solid;
-    border-color: #555 transparent transparent transparent;
+    border-color: var(--bb-tooltip-bg) transparent transparent transparent;
 }
 
-.blockbee_copy:hover .blockbee_copy_icon_tooltip {
+.blockbee_payment-panel .blockbee_copy:hover .blockbee_copy_icon_tooltip.tip,
+.blockbee_payment-panel .blockbee_copy:focus-visible .blockbee_copy_icon_tooltip.tip {
     visibility: visible;
     opacity: 1;
 }
 
-.blockbee_copy_icon {
-    position: absolute;
-    top: calc(50% - 15px);
-    width: 24px;
-    height: 28px;
-    right: 25px;
-    padding: 0 !important;
-    background-size: contain !important;
-    background: transparent url(./files/blockbee_copy_icon.svg) no-repeat !important;
-    border: 0 !important;
+.blockbee_payment-panel .blockbee_copy.is-copied .blockbee_copy_icon_tooltip.success,
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_icon_tooltip.success[style*="block"] {
+    visibility: visible;
+    opacity: 1;
+    background-color: #15803d;
+    color: #ffffff;
 }
 
-.blockbee_copy_icon_tooltip {
-    position: absolute;
-    opacity: 0;
-    right: 0;
-    visibility: hidden;
+.blockbee_payment-panel .blockbee_copy.is-copied .blockbee_copy_icon_tooltip.success::after,
+.blockbee_payment-panel .blockbee_copy .blockbee_copy_icon_tooltip.success[style*="block"]::after {
+    border-top-color: #15803d;
 }
 
-.blockbee_loader {
+/* Compact secondary notices, timers & helper notes */
+.blockbee_payment-panel .blockbee_payment_notification {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: var(--bb-radius-sm);
+    border: 1px solid var(--bb-accent-border);
+    background-color: var(--bb-accent-soft);
+    color: var(--bb-accent-text);
+    font-size: 12.5px;
+    line-height: 1.45;
+    text-align: left;
+}
+
+.blockbee_payment-panel .blockbee_notification_payment_received {
+    border-color: var(--bb-success-border);
+    background-color: var(--bb-success-soft);
+    color: var(--bb-success);
+}
+
+.blockbee_payment-panel .blockbee_min_amount,
+.blockbee_payment-panel .blockbee_time_refresh,
+.blockbee_payment-panel .blockbee_notification_cancel {
+    display: block;
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--bb-fg-muted);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.blockbee_payment-panel .blockbee_min_amount strong,
+.blockbee_payment-panel .blockbee_time_seconds_count,
+.blockbee_payment-panel .blockbee_cancel_timer {
+    color: var(--bb-fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.blockbee_payment-panel .blockbee_time_seconds_count {
+    display: inline-block;
+    padding: 1px 6px;
+    margin-left: 4px;
+    border-radius: 4px;
+    background-color: var(--bb-surface-muted);
+    border: 1px solid var(--bb-border-subtle);
+}
+
+.blockbee_payment-panel .blockbee_send_warning {
+    display: block;
+    margin: 2px 0 0;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid var(--bb-border-subtle);
+    border-radius: 0;
+    background-color: transparent;
+    color: var(--bb-fg-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+}
+
+/* QR column + two-tone frame */
+.blockbee_payment-panel .blockbee_qr_column {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, calc(var(--bb-qr-size, 300px) + 12px));
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_wrapper {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_wrapper .inner-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_wrapper figure {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_frame {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 5px;
+    border: 1px solid var(--bb-border);
+    border-radius: var(--bb-radius-md);
+    background-color: var(--bb-qr-grad-1);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_frame::before {
+    content: "";
     position: absolute;
-    left: 10px;
-    width: 50px;
-    height: 50px;
+    top: 50%;
+    left: 50%;
+    width: 160%;
+    height: 160%;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(135deg, var(--bb-qr-grad-1) 0%, var(--bb-qr-grad-1) 42%, var(--bb-qr-grad-2) 58%, var(--bb-qr-grad-2) 100%);
+    transform: translate(-50%, -50%) rotate(0deg);
+    animation: blockbee-qr-border-spin 10s linear infinite;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_frame img.blockbee_qrcode {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background-color: #ffffff;
+    object-fit: contain;
+    image-rendering: pixelated;
+    box-shadow: none;
+}
+
+/* Neutral uppercase segmented buttons under QR */
+.blockbee_payment-panel .blockbee_qrcode_buttons {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    width: 100%;
+    margin: 0;
+    padding: 4px;
+    background-color: var(--bb-surface-muted);
+    border: 1px solid var(--bb-border-subtle);
+    border-radius: var(--bb-radius-sm);
+}
+
+.blockbee_payment-panel .blockbee_qrcode_buttons button.blockbee_qrcode_btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 32px;
+    margin: 0;
+    padding: 6px 8px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 4px;
+    --bb-btn-bg: transparent;
+    --bb-btn-fg: var(--bb-fg-muted);
+    --bb-btn-border: transparent;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: normal;
+    overflow-wrap: break-word;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.blockbee_payment-panel .blockbee_qrcode_buttons button.blockbee_qrcode_btn:is(:hover, :active) {
+    --bb-btn-fg: var(--bb-fg);
+}
+
+.blockbee_payment-panel .blockbee_qrcode_buttons button.blockbee_qrcode_btn.active,
+.blockbee_payment-panel .blockbee_qrcode_buttons button.blockbee_qrcode_btn.active:is(:hover, :active) {
+    --bb-btn-bg: var(--bb-tab-active-bg);
+    --bb-btn-fg: var(--bb-fg);
+    --bb-btn-border: var(--bb-tab-active-border);
+    box-shadow: var(--bb-shadow-sm);
+}
+
+.blockbee_payment-panel .blockbee_qrcode_buttons button.blockbee_qrcode_btn:focus-visible {
+    outline: 2px solid var(--bb-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--bb-focus-ring);
+}
+
+/* Status states — never override inline display: none */
+.blockbee_payment-panel .blockbee_payment_processing,
+.blockbee_payment-panel .blockbee_payment_confirmed,
+.blockbee_payment-panel .blockbee_payment_cancelled {
+    width: 100%;
+    padding: 20px 16px;
+    border-radius: var(--bb-radius-md);
+    border: 1px solid var(--bb-border);
+    background-color: var(--bb-surface-muted);
+    text-align: center;
+}
+
+.blockbee_payment-panel .blockbee_payment_confirmed {
+    border-color: var(--bb-success-border);
+    background-color: var(--bb-success-soft);
+}
+
+.blockbee_payment-panel .blockbee_payment_cancelled {
+    border-color: var(--bb-danger-border);
+    background-color: var(--bb-danger-soft);
+}
+
+.blockbee_payment-panel .blockbee_payment_processing_icon,
+.blockbee_payment-panel .blockbee_payment_confirmed_icon,
+.blockbee_payment-panel .blockbee_payment_cancelled_icon {
+    text-align: center;
+    margin: 0 auto 10px;
+}
+
+.blockbee_payment-panel .blockbee_loader_payment_processing {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto;
     background-image: url(./files/blockbee_loader.svg);
     background-size: contain;
-    top: calc(50% - 25px);
-    bottom: 0;
     background-repeat: no-repeat;
-}
-
-.blockbee_loader_payment_processing {
-    background-image: url(./files/blockbee_loader.svg);
-    background-size: 150%;
-    background-repeat: no-repeat;
-    width: 120px;
-    height: 120px;
-    margin: 0 auto;
     background-position: center;
 }
 
-.blockbee_buttons_container {
-    display: flex;
-    justify-content: center;
-    padding: 13px 0;
-    background-color: #FAFAFA;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-    max-width: 180px;
-    width: 100%;
+.blockbee_payment-panel .blockbee_payment_confirmed_icon svg,
+.blockbee_payment-panel .blockbee_payment_cancelled_icon svg {
+    display: inline-block;
+    width: 44px;
+    height: 44px;
+    max-width: 100%;
+}
+
+.blockbee_payment-panel .blockbee_payment_processing h2,
+.blockbee_payment-panel .blockbee_payment_confirmed h2,
+.blockbee_payment-panel .blockbee_payment_cancelled h2 {
+    margin: 0 auto 6px;
+    max-width: 44ch;
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-transform: none;
+    color: var(--bb-fg);
+    text-align: center;
+}
+
+.blockbee_payment-panel .blockbee_payment_processing h5 {
     margin: 0 auto;
-    border-radius: 50px;
-}
-
-.blockbee_buttons_container a {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: #F9C310;
-    font-weight: 600;
-    letter-spacing: .045em;
-    width: 140px;
-    height: 38px;
-    border-radius: 50px;
-    border: 3px solid #F9C310;
+    max-width: 48ch;
+    font-family: inherit;
     font-size: 13px;
-    margin: 0 6px;
-    text-decoration: none !important;
+    font-weight: 400;
+    line-height: 1.5;
+    text-transform: none;
+    color: var(--bb-fg-muted);
+    text-align: center;
 }
 
-.blockbee_buttons_container a:hover {
-    color: #FFF;
-    background-color: #F9C310;
+/* Compact stone payment history table */
+.blockbee_payment-panel .blockbee_history {
+    width: 100%;
+    margin-top: 16px;
+    border: 1px solid var(--bb-border);
+    border-radius: var(--bb-radius-sm);
+    background-color: var(--bb-surface);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
-.blockbee_buttons_container a span {
-    display: none;
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-collapse: collapse;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--bb-fg);
+    background-color: transparent;
+}
+
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill th {
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--bb-border);
+    background-color: var(--bb-surface-muted);
+    color: var(--bb-fg-muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
     white-space: nowrap;
 }
 
-.blockbee_buttons_container a span.active {
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill th:first-child {
+    text-align: left;
+}
+
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill td {
+    padding: 8px 12px;
+    border: 0;
+    border-top: 1px solid var(--bb-border-subtle);
+    color: var(--bb-fg);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    vertical-align: middle;
+}
+
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill td:first-child {
+    text-align: left;
+}
+
+.blockbee_payment-panel .blockbee_history .blockbee_history_fill tr:first-child + tr td {
+    border-top: 0;
+}
+
+.blockbee_payment-panel .blockbee_history_date {
     display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--bb-fg-muted);
 }
 
-.blockbee_branding {
-    margin-top: 26px;
-    text-align: center;
+/* Compact 3-step progress indicator */
+.blockbee_payment-panel .blockbee_progress {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--bb-border-subtle);
 }
 
-.blockbee_branding a {
-    text-decoration: none;
-}
-
-.blockbee_branding span {
-    display: block;
-    font-size: 10px;
-    font-weight: 500;
-    font-style: italic;
-    margin-bottom: 4px;
-    color: #757575;
-    letter-spacing: 1px;
-}
-
-.blockbee_branding img {
-    display: inline-block !important;
-}
-
-.blockbee_progress {
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon {
+    position: relative;
     display: flex;
-    margin-top: 52px;
-    flex-wrap: wrap;
-}
-
-.blockbee_progress .blockbee_progress_icon {
-    position: relative;
-    width: 33.33%;
-    flex: 0 0 33.33%;
+    flex-direction: column;
+    align-items: center;
     text-align: center;
+    min-width: 0;
+    padding: 0 4px;
 }
 
-.blockbee_notification_text {
-    display: block;
-    width: 100%;
-    flex: 0 0 100%;
-    margin-top: 35px;
-    text-align: center;
-}
-
-.blockbee_notification_text span {
-    display: block;
-    margin-bottom: 3px;
-    font-size: 14px;
-}
-
-.blockbee_progress .blockbee_progress_icon.waiting_network {
-    position: relative;
-}
-
-.blockbee_progress .blockbee_progress_icon.waiting_payment:before,
-.blockbee_progress .blockbee_progress_icon.waiting_network:before {
-    content: '';
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.waiting_network::before,
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.payment_done::before {
+    content: "";
     position: absolute;
-    width: 80px;
+    top: 13px;
+    inset-inline-end: calc(50% + 20px);
+    width: calc(100% - 28px);
     height: 2px;
-    background: #F9C310 !important;
-    top: 28%;
-    right: -18%;
+    background-color: var(--bb-border);
 }
 
-.blockbee_progress .blockbee_progress_icon.waiting_payment.done:before,
-.blockbee_progress .blockbee_progress_icon.waiting_network.done:before {
-    background: #66BB6A !important;
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.waiting_network.done::before,
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.payment_done.done::before {
+    background-color: var(--bb-success);
 }
 
-.blockbee_progress .blockbee_progress_icon svg {
-    margin: 0 auto 12px;
-}
-
-.blockbee_progress .blockbee_progress_icon.done svg path {
-    fill: #66BB6A;
-}
-
-.blockbee_progress .blockbee_progress_icon p {
-    width: 154px;
-    margin: 0 auto;
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.blockbee_payment_confirmed {
-    width: 100%;
-}
-
-.blockbee_payment_confirmed h2,
-.blockbee_payment_processing h2,
-.blockbee_payment_cancelled h2 {
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon svg {
     display: block;
-    text-align: center;
-    font-size: 28px;
-    text-transform: uppercase;
-    font-weight: 700;
-    margin-top: 26px;
-    margin-bottom: 15px;
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    margin: 0 auto 6px;
+    border-radius: 9999px;
+    border: 1px solid var(--bb-border);
+    background-color: var(--bb-surface-muted);
+    color: var(--bb-fg-muted);
+    fill: none;
+    stroke: currentColor;
+    position: relative;
+    z-index: 1;
 }
 
-.blockbee_payment_confirmed .blockbee_payment_confirmed_icon,
-.blockbee_payment_processing .blockbee_payment_confirmed_icon,
-.blockbee_payment_cancelled .blockbee_payment_cancelled_icon {
-    text-align: center !important;
-    margin-bottom: 15px;
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon svg :is(path, circle, line, polyline, rect) {
+    fill: none;
+    stroke: currentColor;
 }
 
-.blockbee_payment_confirmed .blockbee_payment_confirmed_icon svg,
-.blockbee_payment_cancelled .blockbee_payment_cancelled_icon svg {
-    max-width: 100% !important;
-    width: 100px !important;
-    margin: 0 auto !important;
-    display: inline-block !important;
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.done svg {
+    border-color: var(--bb-success-border);
+    background-color: var(--bb-success-soft);
+    color: var(--bb-success);
 }
 
-.blockbee_payment_processing h5 {
-    text-align: center;
-    font-size: 13px;
-    text-transform: uppercase;
-    font-weight: 600;
-    margin-top: -10px;
-}
-
-.blockbee_payment_notification {
-    text-align: center;
-    margin-top: 15px;
-    font-size: 14px;
-}
-
-.blockbee_history .blockbee_history_fill {
-    border-radius: 15px;
-    border: 1px solid #ccc;
-    font-size: 14px;
-    text-align: center;
-    width: 70%;
-    margin: 20px auto;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
-    border-collapse: collapse;
-}
-
-.blockbee_history .blockbee_history_fill th {
-    border: 0;
-    text-align: center;
-    border-bottom: 1px solid #ccc;
-    padding: 8px 0;
-    font-size: 14px;
-}
-
-.blockbee_history .blockbee_history_fill td {
-    border: 0;
-    font-size: 14px;
-    text-align: center;
-    padding: 8px 0;
-    overflow: auto;
-}
-
-.blockbee_notification_cancel {
-    display: block;
-    text-align: center;
-    font-size: 14px;
-    margin-bottom: 25px;
-}
-
-.blockbee_history_date {
-    font-size: 10px;
-    display: block;
-}
-
-.blockbee_time_refresh {
-    display: block;
-    text-align: center;
-    margin: 10px 0 20px;
-    font-size: 14px;
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon p {
+    margin: 0;
+    max-width: 100%;
+    font-family: inherit;
+    font-size: 12px;
     font-weight: 500;
+    line-height: 1.35;
+    color: var(--bb-fg-muted);
+    overflow-wrap: break-word;
 }
 
-@media screen and (max-width: 768.98px) {
-    .blockbee_details_input span {
-        font-size: 16px;
-        word-break: break-all;
-    }
-
-    .blockbee_copy_icon {
-        width: 17px;
-        height: 20px;
-        right: 20px;
-        top: calc(50% - 11px);
-    }
-
-    .blockbee_progress .blockbee_progress_icon.waiting_network:before,
-    .blockbee_progress .blockbee_progress_icon.waiting_payment:before {
-        width: 60px !important;
-    }
-
-    .blockbee_progress .blockbee_progress_icon.waiting_network:before {
-        right: -17%;
-    }
-
-    .blockbee_progress .blockbee_progress_icon.waiting_payment:before {
-        right: -17%;
-    }
+.blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.done p {
+    color: var(--bb-fg);
+    font-weight: 600;
 }
 
-@media screen and (max-width: 575.98px) {
-    .blockbee_details_copy {
-        display: block;
-        margin: 12px auto;
-    }
-
-    .blockbee_details_input span {
-        padding: 0 60px 0 30px;
-        font-size: 14px;
-    }
-
-    .blockbee_progress {
-        flex-direction: column;
-    }
-
-    .blockbee_progress .blockbee_progress_icon {
-        width: 100%;
-        flex: 0 0 100%;
-    }
-
-    .blockbee_progress .blockbee_progress_icon.waiting_payment:before,
-    .blockbee_progress .blockbee_progress_icon.waiting_network:before {
-        width: 2px !important;
-        height: 40px;
-        left: 0;
-        right: 0;
-        margin: 0 auto;
-        top: unset;
-        bottom: -55px;
-    }
-
-    .blockbee_progress .blockbee_progress_icon.waiting_network {
-        margin: 70px 0;
-    }
-
-    .blockbee_details_input {
-        margin-bottom: 64px;
-    }
-
-    .blockbee_loader {
-        top: unset;
-        bottom: -56px;
-        right: 0;
-        left: 0;
-        margin: 0 auto;
-    }
-
-    .blockbee_history .blockbee_history_fill {
-        width: 100%;
-    }
+/* Footer branding */
+.blockbee_payment-panel .blockbee_branding {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--bb-border-subtle);
+    text-align: center;
 }
 
+.blockbee_payment-panel .blockbee_branding a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: var(--bb-radius-sm);
+    text-decoration: none;
+    color: var(--bb-fg-muted);
+    transition: opacity 150ms ease, box-shadow 150ms ease;
+}
+
+.blockbee_payment-panel .blockbee_branding a:hover {
+    opacity: 0.9;
+}
+
+.blockbee_payment-panel .blockbee_branding a:focus-visible {
+    outline: 2px solid var(--bb-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--bb-focus-ring);
+}
+
+.blockbee_payment-panel .blockbee_branding span {
+    font-size: 12px;
+    font-weight: 500;
+    font-style: normal;
+    letter-spacing: 0.01em;
+    color: var(--bb-fg-muted);
+}
+
+.blockbee_payment-panel .blockbee_branding img {
+    display: block;
+    height: 20px;
+    width: auto;
+    max-width: 104px;
+    object-fit: contain;
+}
+
+/* Dark theme tokens (hosted stone dark) */
 .blockbee_payment-panel.dark {
-    color: #fafafa;
+    --bb-surface: #1c1917;
+    --bb-surface-muted: #292524;
+    --bb-surface-hover: #36312f;
+    --bb-tab-active-bg: #1c1917;
+    --bb-tab-active-border: #44403c;
+    --bb-fg: #e7e5e4;
+    --bb-fg-secondary: #d6d3d1;
+    --bb-fg-muted: #a8a29e;
+    --bb-border: #44403c;
+    --bb-border-subtle: #332f2c;
+    --bb-accent-soft: rgba(249, 195, 16, 0.12);
+    --bb-accent-border: rgba(249, 195, 16, 0.35);
+    --bb-accent-text: #fde68a;
+    --bb-focus: #f9c310;
+    --bb-focus-ring: rgba(249, 195, 16, 0.35);
+    --bb-success: #4ade80;
+    --bb-success-soft: rgba(34, 197, 94, 0.14);
+    --bb-success-border: rgba(74, 222, 128, 0.35);
+    --bb-success-ring: rgba(74, 222, 128, 0.22);
+    --bb-danger: #fca5a5;
+    --bb-danger-soft: rgba(239, 68, 68, 0.14);
+    --bb-danger-border: rgba(248, 113, 113, 0.35);
+    --bb-tooltip-bg: #e7e5e4;
+    --bb-tooltip-fg: #1c1917;
+    --bb-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.38), 0 10px 24px rgba(0, 0, 0, 0.3);
+    --bb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 
-.blockbee_payment-panel.dark .blockbee_details_input {
-    background-color: #424242 !important;
-    color: #FAFAFA !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_loader {
+.blockbee_payment-panel.dark .blockbee_loader,
+.blockbee_payment-panel.dark .blockbee_loader_payment_processing {
     filter: invert(1);
 }
 
-.blockbee_payment-panel.dark .blockbee_details_copy {
-    background-color: #424242 !important;
-    color: #FAFAFA !important;
+.blockbee_payment-panel.dark .blockbee_payment_cancelled_icon svg path {
+    fill: var(--bb-danger);
 }
 
-.blockbee_payment-panel.dark .blockbee_copy .blockbee_copy_icon_tooltip {
-    background-color: rgba(245, 245, 245, 1) !important;
-    color: #121212 !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_copy .blockbee_copy_icon_tooltip::after {
-    border-color: rgba(245, 245, 245, 1) transparent transparent transparent !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_buttons_container {
-    background-color: #424242 !important;
-    color: #FAFAFA !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_buttons_container a {
-    color: #FBD760 !important;
-    border: 3px solid #FBD760 !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_buttons_container a:hover {
-    background-color: #FBD760 !important;
-    color: #212121 !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_copy_icon {
-    background: transparent url(./files/blockbee_copy_icon_dark.svg) no-repeat !important
-}
-
-.blockbee_payment-panel.dark .blockbee_progress_icon svg path {
-    fill: #FBD760 !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_progress .blockbee_progress_icon.waiting_payment:before,
-.blockbee_payment-panel.dark .blockbee_progress .blockbee_progress_icon.waiting_network:before {
-    background: #FBD760 !important;
-}
-
-.blockbee_payment-panel.dark .blockbee_payment_confirmed h2,
-.blockbee_payment-panel.dark .blockbee_payment_cancelled h2 {
-    color: #FFF;
+.blockbee_payment-panel.dark .blockbee_branding img {
+    background-color: rgba(255, 255, 255, 0.94);
+    padding: 3px 8px;
+    border-radius: 5px;
+    height: 24px;
 }
 
 @media (prefers-color-scheme: dark) {
     .blockbee_payment-panel.auto {
-        color: #fafafa;
+        --bb-surface: #1c1917;
+        --bb-surface-muted: #292524;
+        --bb-surface-hover: #36312f;
+        --bb-tab-active-bg: #1c1917;
+        --bb-tab-active-border: #44403c;
+        --bb-fg: #e7e5e4;
+        --bb-fg-secondary: #d6d3d1;
+        --bb-fg-muted: #a8a29e;
+        --bb-border: #44403c;
+        --bb-border-subtle: #332f2c;
+        --bb-accent-soft: rgba(249, 195, 16, 0.12);
+        --bb-accent-border: rgba(249, 195, 16, 0.35);
+        --bb-accent-text: #fde68a;
+        --bb-focus: #f9c310;
+        --bb-focus-ring: rgba(249, 195, 16, 0.35);
+        --bb-success: #4ade80;
+        --bb-success-soft: rgba(34, 197, 94, 0.14);
+        --bb-success-border: rgba(74, 222, 128, 0.35);
+        --bb-success-ring: rgba(74, 222, 128, 0.22);
+        --bb-danger: #fca5a5;
+        --bb-danger-soft: rgba(239, 68, 68, 0.14);
+        --bb-danger-border: rgba(248, 113, 113, 0.35);
+        --bb-tooltip-bg: #e7e5e4;
+        --bb-tooltip-fg: #1c1917;
+        --bb-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.38), 0 10px 24px rgba(0, 0, 0, 0.3);
+        --bb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
     }
 
-    .blockbee_payment-panel.auto .blockbee_details_input {
-        background-color: #424242 !important;
-        color: #FAFAFA !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_loader {
+    .blockbee_payment-panel.auto .blockbee_loader,
+    .blockbee_payment-panel.auto .blockbee_loader_payment_processing {
         filter: invert(1);
     }
 
-    .blockbee_payment-panel.auto .blockbee_details_copy {
-        background-color: #424242 !important;
-        color: #FAFAFA !important;
+    .blockbee_payment-panel.auto .blockbee_payment_cancelled_icon svg path {
+        fill: var(--bb-danger);
     }
 
-    .blockbee_payment-panel.auto .blockbee_copy .blockbee_copy_icon_tooltip {
-        background-color: rgba(245, 245, 245, 1) !important;
-        color: #121212 !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_copy .blockbee_copy_icon_tooltip::after {
-        border-color: rgba(245, 245, 245, 1) transparent transparent transparent !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_buttons_container {
-        background-color: #424242 !important;
-        color: #FAFAFA !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_buttons_container a {
-        color: #FBD760 !important;
-        border: 3px solid #FBD760 !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_buttons_container a:hover {
-        background-color: #FBD760 !important;
-        color: #212121 !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_copy_icon {
-        background: transparent url(./files/blockbee_copy_icon_dark.svg) no-repeat !important
-    }
-
-    .blockbee_payment-panel.auto .blockbee_progress_icon svg path {
-        fill: #FBD760 !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_progress .blockbee_progress_icon.waiting_payment:before,
-    .blockbee_payment-panel.auto .blockbee_progress .blockbee_progress_icon.waiting_network:before {
-        background: #FBD760 !important;
-    }
-
-    .blockbee_payment-panel.auto .blockbee_payment_confirmed h2, .blockbee_payment-panel.auto .blockbee_payment_cancelled h2 {
-        color: #FFF;
+    .blockbee_payment-panel.auto .blockbee_branding img {
+        background-color: rgba(255, 255, 255, 0.94);
+        padding: 3px 8px;
+        border-radius: 5px;
+        height: 24px;
     }
 }
 
-.blockbee_qrcode_coin {
-    margin-top: 10px;
-    text-align: center;
-    font-weight: bold;
+/* Container-aware desktop side-by-side: QR on LEFT, payment details on RIGHT */
+@container (min-width: 650px) {
+    .blockbee_payment-panel .blockbee_payments_main {
+        flex-direction: row-reverse;
+        align-items: flex-start;
+        gap: 24px;
+    }
+
+    .blockbee_payment-panel .blockbee_details_box {
+        flex: 1 1 0%;
+        width: auto;
+        min-width: 0;
+    }
+
+    .blockbee_payment-panel .blockbee_qr_column {
+        flex: 0 0 auto;
+        width: min(100%, calc(var(--bb-qr-size, 300px) + 12px));
+        max-width: 50%;
+        margin: 0;
+    }
 }
 
-.blockbee_send_warning {
-    display: block;
-    text-align: center;
-    font-size: 14px;
-    font-weight: bold;
+/* Narrow card container refinements (narrow Woo columns & mobile) */
+@container (max-width: 440px) {
+    .blockbee_payment-panel button.blockbee_details_copy .blockbee_value {
+        font-size: 24px;
+    }
+
+    .blockbee_payment-panel .blockbee_history .blockbee_history_fill th,
+    .blockbee_payment-panel .blockbee_history .blockbee_history_fill td {
+        padding: 8px;
+        font-size: 12.5px;
+    }
+
+    .blockbee_payment-panel .blockbee_progress {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .blockbee_payment-panel .blockbee_progress .blockbee_progress_icon {
+        flex-direction: row;
+        align-items: center;
+        text-align: left;
+        gap: 10px;
+        padding: 0;
+    }
+
+    .blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.waiting_network::before,
+    .blockbee_payment-panel .blockbee_progress .blockbee_progress_icon.payment_done::before {
+        display: none;
+    }
+
+    .blockbee_payment-panel .blockbee_progress .blockbee_progress_icon svg {
+        margin: 0;
+        flex: 0 0 auto;
+    }
+}
+
+/* Outer card padding adjustments on small viewports */
+@media screen and (max-width: 720px) {
+    .blockbee_payment-panel {
+        padding: 16px;
+        margin: 16px auto;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .blockbee_payment-panel {
+        padding: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .blockbee_payment-panel .blockbee_qrcode_frame::before {
+        animation: none !important;
+    }
+
+    .blockbee_payment-panel .blockbee_copy .blockbee_copy_glyph,
+    .blockbee_payment-panel .blockbee_copy .blockbee_check_glyph {
+        transition: none !important;
+    }
+
+    .blockbee_payment-panel *,
+    .blockbee_payment-panel *::before,
+    .blockbee_payment-panel *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }
