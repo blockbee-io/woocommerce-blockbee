@@ -3,7 +3,7 @@ Contributors: blockbee
 Tags: crypto payments, bitcoin, usdt, usdc, stablecoin
 Requires at least: 7.0
 Tested up to: 7.2
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 Requires PHP: 7.4
 WC requires at least: 11.1
 WC tested up to: 11.3.2
@@ -381,6 +381,11 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 * Removed the plugin’s dependency on jQuery
 * Translation updates
 * Minor bugfixes
+
+= 2.0.1 =
+* Option to show only the address QR code on the Checkout page
+* Clearer QR code setting labels
+* Translation updates
 
 == Upgrade Notice ==
 

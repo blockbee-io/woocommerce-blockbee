@@ -682,3 +682,31 @@ msgstr ""
 
 msgid "Please complete your payment using the details below."
 msgstr "Veuillez finaliser votre paiement à l’aide des informations ci-dessous."
+
+#: controllers/BlockBee.php
+msgid "Both, address-only first"
+msgstr "Les deux, adresse seule d’abord"
+
+#: controllers/BlockBee.php
+msgid "Both, with amount first"
+msgstr "Les deux, avec montant d’abord"
+
+#: controllers/BlockBee.php
+msgid "Address-only QR"
+msgstr "QR de l’adresse seule"
+
+#: controllers/BlockBee.php
+msgid "QR with amount only"
+msgstr "QR avec montant uniquement"
+
+#: controllers/BlockBee.php
+msgid "Checkout QR Code"
+msgstr "Code QR du Checkout"
+
+#: controllers/BlockBee.php
+msgid "Show only the address QR code"
+msgstr "Afficher uniquement le code QR de l’adresse"
+
+#: controllers/BlockBee.php
+msgid "Hides the QR code with the amount on the Checkout page."
+msgstr "Masque le code QR avec le montant sur la page Checkout."

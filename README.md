@@ -385,6 +385,11 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 * Translation updates
 * Minor bugfixes
 
+#### 2.0.1
+* Option to show only the address QR code on the Checkout page
+* Clearer QR code setting labels
+* Translation updates
+
 ### Upgrade Notice
 
 #### 2.0.0

@@ -622,3 +622,31 @@ msgstr ""
 
 msgid "Please complete your payment using the details below."
 msgstr "請使用以下資訊完成付款。"
+
+#: controllers/BlockBee.php
+msgid "Both, address-only first"
+msgstr "两者,先显示仅地址"
+
+#: controllers/BlockBee.php
+msgid "Both, with amount first"
+msgstr "两者,先显示带金额"
+
+#: controllers/BlockBee.php
+msgid "Address-only QR"
+msgstr "仅地址二维码"
+
+#: controllers/BlockBee.php
+msgid "QR with amount only"
+msgstr "仅带金额二维码"
+
+#: controllers/BlockBee.php
+msgid "Checkout QR Code"
+msgstr "Checkout 二维码"
+
+#: controllers/BlockBee.php
+msgid "Show only the address QR code"
+msgstr "仅显示地址二维码"
+
+#: controllers/BlockBee.php
+msgid "Hides the QR code with the amount on the Checkout page."
+msgstr "在 Checkout 页面隐藏带金额的二维码。"

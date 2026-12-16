@@ -234,6 +234,12 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                                     row.style.display = hide ? 'none' : '';
                                 }
                             });
+                            scope.querySelectorAll('.checkout-only').forEach(function (el) {
+                                var row = el.closest('tr');
+                                if (row) {
+                                    row.style.display = hide ? '' : 'none';
+                                }
+                            });
                         };
                         toggleCheckoutDependentFields();
                         checkoutCheckbox.addEventListener('change', toggleCheckoutDependentFields);
@@ -363,6 +369,14 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     'default' => 'no',
                     'description' => __('By enabling this option, your users will be redirected to our secure Checkout page to complete their payment (<a href="https://pay.blockbee.io/payment/demo/" target="_blank">see demo</a>).<br/>You can configure the Checkout page settings in your BlockBee dashboard at <a href="https://dash.blockbee.io/settings/checkout/" target="_blank">https://dash.blockbee.io/settings/checkout/</a>.', 'blockbee'),
                 ),
+                'checkout_qr_address_only' => array(
+                    'title' => __('Checkout QR Code', 'blockbee'),
+                    'type' => 'checkbox',
+                    'class' => 'checkout-only',
+                    'label' => __('Show only the address QR code', 'blockbee'),
+                    'description' => __('Hides the QR code with the amount on the Checkout page.', 'blockbee'),
+                    'default' => 'no',
+                ),
                 'show_branding' => array(
                     'title' => esc_attr__('Show BlockBee branding', 'blockbee'),
                     'type' => 'checkbox',
@@ -447,10 +461,10 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     'default' => 'without_amount',
                     'class' => 'checkout-dependent',
                     'options' => array(
-                        'without_amount' => __('Default Without Amount', 'blockbee'),
-                        'amount' => __('Default Amount', 'blockbee'),
-                        'hide_amount' => __('Hide Amount', 'blockbee'),
-                        'hide_without_amount' => __('Hide Without Amount', 'blockbee'),
+                        'without_amount' => __('Both, address-only first', 'blockbee'),
+                        'amount' => __('Both, with amount first', 'blockbee'),
+                        'hide_amount' => __('Address-only QR', 'blockbee'),
+                        'hide_without_amount' => __('QR with amount only', 'blockbee'),
                     ),
                     'description' => __('Select how you want to show the QR Code to the user. Either select a default to show first, or hide one of them.', 'blockbee')
                 ),
@@ -720,6 +734,11 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     }
 
                     $payment_url = $payment->payment_url;
+
+                    // Ask the Checkout page for the address-only QR.
+                    if ($this->get_option('checkout_qr_address_only') === 'yes') {
+                        $payment_url = add_query_arg('qr_value', '0', $payment_url);
+                    }
 
                     $order->add_meta_data('blockbee_version', BLOCKBEE_PLUGIN_VERSION);
                     $order->add_meta_data('blockbee_checkout', 'true');

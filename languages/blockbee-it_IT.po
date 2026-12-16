@@ -325,7 +325,7 @@ msgid ""
 "Exchanges usually deduct the fee from the sent amount."
 msgstr ""
 "Nota: Se utilizzi un exchange, aggiungi la commissione dell’exchange "
-"all’importo inviato. Gli exchange solitamente detrattono la commissione "
+"all’importo inviato. Gli exchange solitamente detraggono la commissione "
 "dall’importo inviato."
 
 #: controllers/BlockBee.php:1185
@@ -657,3 +657,31 @@ msgstr ""
 
 msgid "Please complete your payment using the details below."
 msgstr "Completa il pagamento utilizzando i dati riportati di seguito."
+
+#: controllers/BlockBee.php
+msgid "Both, address-only first"
+msgstr "Entrambi, prima solo indirizzo"
+
+#: controllers/BlockBee.php
+msgid "Both, with amount first"
+msgstr "Entrambi, prima con importo"
+
+#: controllers/BlockBee.php
+msgid "Address-only QR"
+msgstr "Solo QR dell'indirizzo"
+
+#: controllers/BlockBee.php
+msgid "QR with amount only"
+msgstr "Solo QR con importo"
+
+#: controllers/BlockBee.php
+msgid "Checkout QR Code"
+msgstr "QR Code del Checkout"
+
+#: controllers/BlockBee.php
+msgid "Show only the address QR code"
+msgstr "Mostra solo il QR Code dell'indirizzo"
+
+#: controllers/BlockBee.php
+msgid "Hides the QR code with the amount on the Checkout page."
+msgstr "Nasconde il QR Code con l'importo nella pagina di Checkout."
