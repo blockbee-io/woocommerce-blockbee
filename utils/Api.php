@@ -6,6 +6,7 @@ use Exception;
 
 class Api {
     private static $base_url = "https://api.blockbee.io";
+    private $payment_address = null;
     private $callback_url = null;
     private $coin = null;
     private $pending = false;
@@ -58,7 +59,7 @@ class Api {
         return null;
     }
 
-    public static function check_logs($callback, $coin)
+    public static function check_logs($callback, $coin, $api_key = '')
 	{
 
 		if (empty($coin) || empty($callback)) {
@@ -67,11 +68,12 @@ class Api {
 
 		$params = [
 			'callback' => $callback,
+			'apikey' => $api_key,
 		];
 
 		$response = Api::_request($coin, 'logs', $params);
 
-		if ($response->status == 'success') {
+		if (isset($response->status) && $response->status == 'success') {
 			return $response->callbacks;
 		}
 

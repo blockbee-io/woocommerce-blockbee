@@ -3,11 +3,11 @@
 Plugin Name: BlockBee Cryptocurrency Payment Gateway for WooCommerce
 Plugin URI: https://docs.blockbee.io/get-started/woocommerce
 Description: Accept cryptocurrency payments on your WooCommerce website
-Version: 2.0.1
+Version: 2.0.2
 Requires at least: 7.0
 Tested up to: 7.2
-WC requires at least: 11.1
-WC tested up to: 11.3.2
+WC requires at least: 11.2
+WC tested up to: 11.4.1
 Requires PHP: 7.4
 Author: BlockBee
 Author URI: https://blockbee.io/
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly.
 }
 
-define('BLOCKBEE_PLUGIN_VERSION', '2.0.1');
+define('BLOCKBEE_PLUGIN_VERSION', '2.0.2');
 define('BLOCKBEE_PLUGIN_FILE', __FILE__);
 define('BLOCKBEE_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('BLOCKBEE_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -79,6 +79,8 @@ add_action('plugins_loaded', function () {
     $initialize = new \BlockBee\Initialize();
     $initialize->initialize();
 
+    add_action('woocommerce_order_status_on-hold', [\BlockBee\Controllers\WC_BlockBee_Gateway::class, 'note_held_order'], 10, 2);
+
     // Instantiate the gateway on `init` (not `plugins_loaded`) so that __() calls
     // inside the constructor and init_form_fields() run after the textdomain is
     // available. WP 6.7+ refuses to JIT-load translations before `init`.
@@ -90,9 +92,26 @@ add_action('plugins_loaded', function () {
     }, 5);
 });
 
+add_filter('cron_schedules', function ($schedules) {
+    // Frequent interval so the order-cancellation timeout is honoured promptly.
+    // The cron body is a single lightweight wc_get_orders() query, so a 60s
+    // cadence is cheap.
+    $schedules['blockbee_interval'] = array(
+        'interval' => 60,
+        'display'  => esc_html__('BlockBee Interval', 'blockbee'),
+    );
+
+    return $schedules;
+});
+
+// "Update" on an order page opened before a payment would otherwise write the old values back.
+add_filter('is_protected_meta', function ($protected, $meta_key) {
+    return $protected || strpos((string) $meta_key, 'blockbee_') === 0;
+}, 10, 2);
+
 register_activation_hook(__FILE__, function () {
     if (!wp_next_scheduled('blockbee_cronjob')) {
-        wp_schedule_event(time(), 'hourly', 'blockbee_cronjob');
+        wp_schedule_event(time(), 'blockbee_interval', 'blockbee_cronjob');
     }
 });
 
@@ -155,9 +174,12 @@ function blockbee_get_minimum(WP_REST_Request $request) {
 
     try {
         $convert = (float) \BlockBee\Utils\Api::get_conversion($fiat, $coin, (string) $value, false);
-        $minimum = (float) \BlockBee\Utils\Api::get_info($coin)->minimum_transaction_coin;
+        $info = \BlockBee\Utils\Api::get_info($coin);
+        $minimum = (is_object($info) && isset($info->minimum_transaction_coin))
+            ? (float) $info->minimum_transaction_coin
+            : 0.0;
 
-        if ($convert > $minimum) {
+        if ($minimum > 0 && $convert >= $minimum) {
             return new WP_REST_Response(['status' => 'success'], 200);
         } else {
             return new WP_REST_Response(['status' => 'error'], 200);
@@ -179,8 +201,10 @@ function blockbee_update_coin(WP_REST_Request $request) {
     }
 
     if (!$selected) {
-        WC()->session->set('blockbee_coin', 'none');
-        WC()->session->set('chosen_payment_method', '');
+        if (WC()->session->get('chosen_payment_method') === 'blockbee') {
+            WC()->session->set('blockbee_coin', 'none');
+            WC()->session->set('chosen_payment_method', '');
+        }
         return new WP_REST_Response(['success' => true, 'coin' => $coin], 200);
     }
 

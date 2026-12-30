@@ -499,7 +499,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 'order_cancellation_timeout' => array(
                     'title' => __('Order cancellation timeout', 'blockbee'),
                     'type' => 'select',
-                    'default' => '0',
+                    'default' => '3600',
                     'options' => array(
                         '3600' => __('1 Hour', 'blockbee'),
                         '21600' => __('6 Hours', 'blockbee'),
@@ -508,7 +508,8 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                         '86400' => __('24 Hours', 'blockbee'),
                         '0' => __('Never', 'blockbee'),
                     ),
-                    'description' => sprintf(__('Set how long customers have to pay for an order. %1$s When the time runs out, the order is marked as "Cancelled" and any payments are ignored. %1$s %2$s Notice: %3$s Funds sent to the generated address are still forwarded to you. %1$s %4$s Warning: %3$s We do not recommend a timeout longer than 1 hour.', 'blockbee'), '<br/>', '<strong>', '</strong>', '<strong style="color: #f44336;">'),
+                    'description' => sprintf(__('Set how long customers have to pay for an order. %1$s When the time runs out, the order is marked as "Cancelled" and any payments are ignored. %1$s %2$s Notice: %3$s Funds sent to the generated address are still forwarded to you. %1$s %4$s Warning: %3$s We do not recommend a timeout longer than 1 hour.', 'blockbee'), '<br/>', '<strong>', '</strong>', '<strong style="color: #f44336;">')
+                        . '<br/>' . esc_html__('A partly paid order is not cancelled: its price stops updating and it waits for your review. With "Never", customers can wait for a better rate before paying the rest, at your own risk.', 'blockbee'),
                 ),
                 'virtual_complete' => array(
                     'title' => __('Completed status for virtual products', 'blockbee'),
@@ -686,8 +687,6 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         $nonce = $this->generate_nonce();
 
         if (!empty($apikey)) {
-            $currency = get_woocommerce_currency();
-
             $callback_url = add_query_arg(array(
                 'wc-api' => 'WC_Gateway_BlockBee',
                 'wc_api_type' => $this->checkout_enabled ? 'checkout': "custom_api",
@@ -697,6 +696,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
             try {
                 $order = new \WC_Order($order_id);
+                $currency = $order->get_currency() ?: get_woocommerce_currency();
 
                 $total = $order->get_total('edit');
 
@@ -740,8 +740,11 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                         $payment_url = add_query_arg('qr_value', '0', $payment_url);
                     }
 
+                    $this->clear_last_attempt($order);
                     $order->add_meta_data('blockbee_version', BLOCKBEE_PLUGIN_VERSION);
                     $order->add_meta_data('blockbee_checkout', 'true');
+                    $order->update_meta_data('blockbee_started_at', time());
+                    $order->add_meta_data('blockbee_timeout', (int)$this->order_cancellation_timeout);
                     $order->add_meta_data('blockbee_php_version', PHP_VERSION);
                     $order->add_meta_data('blockbee_success_token', $payment->success_token);
                     $order->add_meta_data('blockbee_payment_url', $payment_url);
@@ -801,17 +804,21 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 $qr_code_data_value = \BlockBee\Utils\Api::get_static_qrcode($addr_in, $selected, $crypto_total, $apikey, $this->qrcode_size);
                 $qr_code_data = \BlockBee\Utils\Api::get_static_qrcode($addr_in, $selected, '', $apikey, $this->qrcode_size);
 
+                $this->clear_last_attempt($order);
                 $order->add_meta_data('blockbee_version', BLOCKBEE_PLUGIN_VERSION);
                 $order->add_meta_data('blockbee_checkout', 'false');
                 $order->add_meta_data('blockbee_php_version', PHP_VERSION);
                 $order->add_meta_data('blockbee_nonce', $nonce);
                 $order->add_meta_data('blockbee_address', $addr_in);
                 $order->add_meta_data('blockbee_total', \BlockBee\Utils\Helper::sig_fig($crypto_total, 8));
+                $order->add_meta_data('blockbee_order_total', $total);
                 $order->add_meta_data('blockbee_total_fiat', $total);
                 $order->add_meta_data('blockbee_currency', $selected);
                 $order->add_meta_data('blockbee_qr_code_value', $qr_code_data_value['qr_code']);
                 $order->add_meta_data('blockbee_qr_code', $qr_code_data['qr_code']);
                 $order->add_meta_data('blockbee_last_price_update', time());
+                $order->update_meta_data('blockbee_started_at', time());
+                $order->add_meta_data('blockbee_timeout', (int)$this->order_cancellation_timeout);
                 $order->add_meta_data('blockbee_cancelled', '0');
                 $order->add_meta_data('blockbee_min', $min_tx);
                 $order->add_meta_data('blockbee_history', json_encode([]));
@@ -840,6 +847,70 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         wc_add_notice(__('Payment error:', 'woocommerce') . __('Payment could not be processed, please try again', 'blockbee'), 'error');
 
         return null;
+    }
+
+    /**
+     * Drops what an earlier attempt to pay this order left on it. get_meta()
+     * returns the oldest value, so the new address, nonce and total would be
+     * ignored, and with them the new payment. The order notes keep the payments
+     * already received.
+     */
+    private function clear_last_attempt($order)
+    {
+        // A payment to an earlier address may still come in: keep what identifies it.
+        $old = json_decode((string)$order->get_meta('blockbee_old_nonces'), true) ?: [];
+        $keys = [];
+
+        // Collect values before deleting: delete_meta_data() clears every row
+        // of the same key in place, which would hide duplicate rows still ahead
+        // in the loop.
+        foreach ($order->get_meta_data() as $meta) {
+            // 'blockbee_paid' only records that the renewal email was sent.
+            if (strpos((string)$meta->key, 'blockbee_') !== 0 || $meta->key === 'blockbee_paid') {
+                continue;
+            }
+
+            if (in_array($meta->key, ['blockbee_nonce', 'blockbee_success_token'], true) && (string)$meta->value !== '') {
+                $old[] = (string)$meta->value;
+            }
+
+            $keys[$meta->key] = true;
+        }
+
+        foreach (array_keys($keys) as $key) {
+            $order->delete_meta_data($key);
+        }
+
+        if ($old) {
+            $order->add_meta_data('blockbee_old_nonces', json_encode(array_values(array_unique($old))));
+        }
+    }
+
+    /**
+     * Whether a callback belongs to an earlier attempt to pay this order.
+     */
+    private function is_old_attempt($order, $nonce)
+    {
+        return $nonce !== '' && in_array($nonce, json_decode((string)$order->get_meta('blockbee_old_nonces'), true) ?: [], true);
+    }
+
+    /**
+     * Tells the store owner, once per transaction, about money that came in but
+     * doesn't count towards the order.
+     */
+    private function note_uncounted_payment($order, $text, $amount, $coin, $txid)
+    {
+        $txid = (string)$txid;
+        $noted = json_decode((string)$order->get_meta('blockbee_late_txid'), true) ?: [];
+
+        if (in_array($txid, $noted, true)) {
+            return;
+        }
+
+        $order->add_order_note($text . ' ' . $amount . ' ' . strtoupper((string)$coin) . '. TXID: ' . $txid, false);
+        $noted[] = $txid;
+        $order->update_meta_data('blockbee_late_txid', json_encode($noted));
+        $order->save_meta_data();
     }
 
     function validate_payment()
@@ -877,10 +948,46 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         if ($type === 'checkout'){
             $saved_success_token = (string) $order->get_meta('blockbee_success_token');
             $given_success_token = isset($data['success_token']) ? (string) $data['success_token'] : '';
+            if ($this->is_old_attempt($order, $given_success_token)) {
+                $this->note_uncounted_payment($order, __('A payment was sent to the address of an earlier attempt to pay this order, so it was not counted. Please review it.', 'blockbee'), $data['paid_amount'], $data['paid_coin'], $data['txid']);
+
+                die('*ok*');
+            }
+
             // If success token provided in IPN isn't the same as the one stored locally will just die here.
             // Reject when the order has no stored token so an empty/absent token can never match.
-            if ($order->is_paid() || $order->get_status() === 'cancelled'
-                || $saved_success_token === '' || $saved_success_token !== $given_success_token) {
+            if ($order->get_meta('blockbee_expired') === '1'
+                || $saved_success_token === '' || !hash_equals($saved_success_token, $given_success_token)) {
+                die('*ok*');
+            }
+
+            $known_txid = (string) $order->get_meta('blockbee_txids');
+            if ($order->is_paid() || (!$order->has_status('cancelled') && self::was_paid($order) && $known_txid !== '')) {
+                $txid = (string) ($data['txid'] ?? '');
+                if ($txid !== $known_txid) {
+                    $this->note_uncounted_payment(
+                        $order,
+                        __('A payment was confirmed after this order was already paid. Please review it.', 'blockbee'),
+                        $data['paid_amount'] ?? '',
+                        $data['paid_coin'] ?? '',
+                        $txid
+                    );
+                }
+
+                die('*ok*');
+            }
+
+            if ($order->get_status() === 'cancelled') {
+                // Checkout only reports a payment once it confirms, which can be
+                // after this plugin cancelled the order for lack of payment.
+                // Don't drop it: record it and let the store owner decide.
+                if ($order->get_meta('blockbee_cancelled') === '1') {
+                    $this->review_late_checkout($data, $order);
+                } else {
+                    // The store cancelled it, so it stays cancelled.
+                    $this->note_uncounted_payment($order, __('A payment was confirmed after this order was cancelled. Please review it.', 'blockbee'), $data['paid_amount'], $data['paid_coin'], $data['txid']);
+                }
+
                 die('*ok*');
             }
 
@@ -891,10 +998,39 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         $expected_nonce = (string) $order->get_meta('blockbee_nonce');
         $given_nonce = isset($data['nonce']) ? (string) $data['nonce'] : '';
 
+        if ($this->is_old_attempt($order, $given_nonce)) {
+            if ((int) ($data['pending'] ?? 0) === 0) {
+                $this->note_uncounted_payment($order, __('A payment was sent to the address of an earlier attempt to pay this order, so it was not counted. Please review it.', 'blockbee'), $data['value_coin'], $data['coin'], $data['txid_in']);
+            }
+
+            die("*ok*");
+        }
+
         // Constant-time compare; reject when the order has no stored nonce so
         // an empty/absent nonce can never satisfy a loose comparison.
-        if ($order->is_paid() || $order->get_status() === 'cancelled'
-            || $expected_nonce === '' || !hash_equals($expected_nonce, $given_nonce)) {
+        if ($expected_nonce === '' || !hash_equals($expected_nonce, $given_nonce)) {
+            die("*ok*");
+        }
+
+        if ($order->is_paid()) {
+            $history = json_decode((string) $order->get_meta('blockbee_history'), true) ?: [];
+            $uuid = isset($data['uuid']) ? (string) $data['uuid'] : '';
+            $known_confirmed = $uuid !== '' && !empty($history[$uuid]) && (int) ($history[$uuid]['pending'] ?? 1) === 0;
+
+            if ((int) ($data['pending'] ?? 0) === 0 && !$known_confirmed) {
+                $this->note_uncounted_payment($order, __('A payment was confirmed after this order was already paid. Please review it.', 'blockbee'), $data['value_coin'], $data['coin'], $data['txid_in']);
+            }
+
+            die("*ok*");
+        }
+
+        if ($order->get_status() === 'cancelled') {
+            // The order stays cancelled, but the store owner must know that
+            // money came in.
+            if ((int) ($data['pending'] ?? 0) === 0) {
+                $this->note_uncounted_payment($order, __('A payment was confirmed after this order was cancelled. Please review it.', 'blockbee'), $data['value_coin'], $data['coin'], $data['txid_in']);
+            }
+
             die("*ok*");
         }
 
@@ -959,22 +1095,36 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         // the customer's order-received URL as proof of ownership so it cannot
         // be used to enumerate and read arbitrary orders' payment data or to
         // force refresh_value() writes / outbound API calls on other orders.
-        if (!$order || $order_key === '' || !hash_equals((string) $order->get_order_key(), $order_key)) {
+        // Nor may it touch an order that was moved to another payment method.
+        if (!$order instanceof \WC_Order || $order->get_payment_method() !== $this->id
+            || $order_key === '' || !hash_equals((string) $order->get_order_key(), $order_key)) {
             echo json_encode(['status' => 'error', 'error' => 'Not a valid order_id']);
             die();
         }
+
+        // Set while a callback holds the order: it may be paying it right now.
+        $busy = false;
 
         try {
             $counter_calc = (int)$order->get_meta('blockbee_last_price_update') + (int)$this->refresh_value_interval - time();
 
             if (!$order->is_paid()) {
-                if ($counter_calc <= 0) {
-                    $updated = $this->refresh_value($order);
+                $updated = $this->refresh_value($order);
 
-                    if ($updated) {
-                        $order = new \WC_Order($order_id);
-                        $counter_calc = (int)$order->get_meta('blockbee_last_price_update') + (int)$this->refresh_value_interval - time();
-                    }
+                if ($updated) {
+                    $order = $this->fresh_order($order_id) ?: new \WC_Order($order_id);
+                    $counter_calc = (int)$order->get_meta('blockbee_last_price_update') + (int)$this->refresh_value_interval - time();
+                }
+
+                if ($this->settle_from_poll($order)) {
+                    $order = wc_get_order($order_id);
+                }
+
+                // The page stops checking once the time to pay runs out, so cancel
+                // here instead of waiting for the cron job.
+                if ($this->is_expired($order)) {
+                    $busy = !$this->expire_order($order_id);
+                    $order = $this->fresh_order($order_id) ?: $order;
                 }
             }
 
@@ -997,13 +1147,24 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
             $blockbee_pending = 0;
 
-            if ($remaining_pending <= 0 && !$order->is_paid() && !empty($history)) {
+            // Payments that came after the time limit don't count here.
+            $due = $this->calc_in_time($order);
+            $covered = $due !== null ? $due['remaining_pending'] <= 0 : $remaining_pending <= 0;
+            $expired = !$busy && $this->is_expired($order);
+            $cancelled = $order->has_status(['cancelled', 'refunded', 'failed']);
+
+            if ($covered && !$expired && !$cancelled && !$order->is_paid() && !empty($history)) {
                 $blockbee_pending = 1;
             }
 
-            if (($remaining_pending <= $min_tx && $remaining_pending) > 0 && !$blockbee_pending) {
+            if ($remaining_pending <= $min_tx && $remaining_pending > 0 && !$blockbee_pending) {
                 $remaining_pending = $min_tx;
                 $showMinFee = 1;
+            }
+
+            // Match the crypto amount shown on the page at the current rate.
+            if ((float)$blockbee_total > 0) {
+                $remaining_fiat = round((float)$order_total * (float)$remaining_pending / (float)$blockbee_total, wc_get_price_decimals());
             }
 
             $data = [
@@ -1011,7 +1172,9 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 'is_pending' => $blockbee_pending,
                 'prompt_order_eligible' => $order->has_status(array('pending', 'on-hold')) && (float)$order_total > 0,
                 'qr_code_value' => $order->get_meta('blockbee_qr_code_value'),
-                'cancelled' => (int)$order->get_meta('blockbee_cancelled'),
+                'cancelled' => $cancelled ? 1 : 0,
+                'expired' => $expired ? 1 : 0,
+                'expired_message' => self::expired_message(),
                 'coin' => strtoupper($order->get_meta('blockbee_currency')),
                 'show_min_fee' => $showMinFee,
                 'order_history' => json_decode($order->get_meta('blockbee_history'), true),
@@ -1021,7 +1184,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 'remaining' => $remaining_pending <= 0 ? 0 : $remaining_pending,
                 'fiat_remaining' => $remaining_fiat <= 0 ? 0 : $remaining_fiat,
                 'already_paid_fiat' => $already_paid_fiat <= 0 ? 0 : $already_paid_fiat,
-                'fiat_symbol' => get_woocommerce_currency_symbol(),
+                'fiat_symbol' => get_woocommerce_currency_symbol($order->get_currency()),
             ];
 
             echo json_encode($data);
@@ -1033,6 +1196,18 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
         echo json_encode(['status' => 'error', 'error' => 'Not a valid order_id']);
         die();
+    }
+
+    /**
+     * Earliest UTC timestamp reported in a callback's logs, or null if unreadable.
+     * Logs arrive newest first in d/m/Y H:i:s UTC.
+     */
+    private static function log_first_seen($logs)
+    {
+        $oldest = end($logs);
+        $dt = \DateTimeImmutable::createFromFormat('!d/m/Y H:i:s', (string)($oldest->timestamp ?? ''), new \DateTimeZone('UTC'));
+
+        return $dt ? $dt->getTimestamp() : null;
     }
 
     function validate_logs()
@@ -1058,24 +1233,83 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         $order->save_meta_data();
 
         try {
+            $shop_cancelled = $order->get_status() === 'cancelled' && $order->get_meta('blockbee_cancelled') !== '1';
+
             if ($type === 'checkout') {
+                // Already paid or refunded, or a payment is already noted and waits for review.
+                if ($order->is_paid() || $order->has_status('refunded') || $order->get_meta('blockbee_expired') === '1') {
+                    die();
+                }
+
                 $logs = \BlockBee\Utils\Api::payment_logs($order->get_meta(('blockbee_payment_id')), $this->api_key);
 
+                if ($logs === null) {
+                    wp_send_json_error(__('The payments could not be checked. Please try again. If it keeps failing, check the plugin settings.', 'blockbee'));
+                }
+
                 if ($logs) {
-                    $payload = (array) $logs[0]->payload;
-                    $this->process_checkout_ipn($payload, $order);
+                    $known_txid = (string)$order->get_meta('blockbee_txids');
+                    $held = !$shop_cancelled && self::was_paid($order) && $known_txid !== '';
+                    if ($shop_cancelled || $held) {
+                        $note = $held
+                            ? __('A payment was confirmed after this order was already paid. Please review it.', 'blockbee')
+                            : __('A payment was confirmed after this order was cancelled. Please review it.', 'blockbee');
+                        foreach ($logs as $log) {
+                            if (empty($log->payload)) {
+                                continue;
+                            }
+                            $payload = (array) $log->payload;
+                            $txid = (string)($payload['txid'] ?? '');
+                            if ($known_txid !== '' && $txid === $known_txid) {
+                                continue;
+                            }
+                            $this->note_uncounted_payment(
+                                $order,
+                                $note,
+                                $payload['paid_amount'] ?? '',
+                                $payload['paid_coin'] ?? '',
+                                $txid
+                            );
+                        }
+                    } else {
+                        $payload = (array) $logs[0]->payload;
+                        $this->process_checkout_ipn($payload, $order);
+                    }
                 }
             } else {
-                $callbacks = \BlockBee\Utils\Api::check_logs($order->get_meta('blockbee_callback_url'), $order->get_meta('blockbee_currency'));
+                $callbacks = \BlockBee\Utils\Api::check_logs($order->get_meta('blockbee_callback_url'), $order->get_meta('blockbee_currency'), $this->api_key);
+
+                if ($callbacks === false) {
+                    wp_send_json_error(__('The payments could not be checked. Please try again. If it keeps failing, check the plugin settings.', 'blockbee'));
+                }
 
                 if ($callbacks) {
                     foreach ($callbacks as $callback) {
-                        $logs = $callback->logs;
+                        $logs = $callback->logs ?? [];
+                        if (empty($logs) || empty($logs[0]->request_url)) {
+                            continue;
+                        }
+
                         $request_url = parse_url($logs[0]->request_url);
-                        parse_str($request_url['query'], $data);
+                        parse_str($request_url['query'] ?? '', $data);
 
                         // Read the history afresh: the previous replay may have changed it.
                         $history = json_decode($order->get_meta('blockbee_history'), true) ?: [];
+                        $uuid = $data['uuid'] ?? '';
+
+                        if ($shop_cancelled) {
+                            $known_confirmed = $uuid !== '' && !empty($history[$uuid]) && (int)($history[$uuid]['pending'] ?? 1) === 0;
+                            if ((int)($data['pending'] ?? 0) === 0 && !$known_confirmed) {
+                                $this->note_uncounted_payment(
+                                    $order,
+                                    __('A payment was confirmed after this order was cancelled. Please review it.', 'blockbee'),
+                                    $data['value_coin'] ?? '',
+                                    $data['coin'] ?? '',
+                                    $data['txid_in'] ?? ''
+                                );
+                            }
+                            continue;
+                        }
 
                         // Replay new payments and every confirmed one. A confirmed
                         // payment can be recorded without the order completing (its
@@ -1083,8 +1317,8 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                         // replay is safe: notes are matched by TXID. Skip a pending
                         // log for a payment already recorded, so a replay never
                         // marks a confirmed payment as pending again.
-                        if (empty($history[$data['uuid']]) || (int)$data['pending'] === 0) {
-                            $this->process_callback_data($data, $order, true);
+                        if ($uuid !== '' && (empty($history[$uuid]) || (int)($data['pending'] ?? 0) === 0)) {
+                            $this->process_callback_data($data, $order, true, self::log_first_seen($logs));
                         }
                     }
                 }
@@ -1097,7 +1331,48 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         die();
     }
 
+    private function review_late_checkout($data, $order, $note = null)
+    {
+        if ($note === null) {
+            $note = __('This payment was confirmed after the order was cancelled for lack of payment. Please review it.', 'blockbee');
+        }
+
+        $order->add_order_note(
+            '[CONFIRMED] ' . __('User sent a payment of', 'blockbee') . ' ' .
+            $data['paid_amount'] . ' ' . $data['paid_coin'] .
+            '. TXID(s): ' . $data['txid']
+        );
+        $order->update_meta_data('blockbee_address', $data['address'] ?? '');
+        $order->update_meta_data('blockbee_currency', $data['paid_coin'] ?? '');
+        $order->update_meta_data('blockbee_currency_amount', $data['paid_amount'] ?? '');
+        $order->update_meta_data('blockbee_txids', $data['txid']);
+        $order->update_meta_data('blockbee_cancelled', '0');
+        $order->update_meta_data('blockbee_expired', '1');
+        $order->save();
+
+        // update_status() writes no note when the order is already on hold.
+        if ($order->has_status('on-hold')) {
+            $order->add_order_note($note, false);
+        } else {
+            $order->update_status('on-hold', $note);
+        }
+    }
+
     function process_checkout_ipn($data, $order) {
+        $link_value = self::positive_amount($data['value'] ?? null);
+        $order_total = self::positive_amount($order->get_total('edit'));
+
+        // Hosted Checkout keeps the original link amount, so if the order total
+        // was raised since, leave it on hold for the store owner to review.
+        if ($link_value !== null && $order_total !== null && bccomp($order_total, $link_value, 8) > 0) {
+            $this->review_late_checkout(
+                $data,
+                $order,
+                __('The order total was raised after the Checkout page was created, so this payment doesn\'t cover it. Please review it.', 'blockbee')
+            );
+            die('*ok*');
+        }
+
         $order->add_order_note(
             '[CONFIRMED] ' . __('User sent a payment of', 'blockbee') . ' ' .
             $data['paid_amount'] . ' ' . $data['paid_coin'] .
@@ -1106,21 +1381,35 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
         $order->update_meta_data('blockbee_address', $data['address']);
         $order->update_meta_data('blockbee_txids', $data['txid']);
+        $order->update_meta_data('blockbee_cancelled', '0');
         $order->update_meta_data('blockbee_fiat_currency', $data['currency']);
         $order->update_meta_data('blockbee_exchange_rate', $data['exchange_rate']);
         $order->update_meta_data('blockbee_currency', $data['paid_coin']);
         $order->update_meta_data('blockbee_currency_amount', $data['paid_amount']);
         $order->save_meta_data();
 
+        if (self::is_held($order)) {
+            $order->add_order_note(__('The crypto payments received cover this order in full. It stays on hold until you change its status.', 'blockbee'), false);
+            die('*ok*');
+        }
+
+        $was_paid = $order->is_paid();
+        $this->refresh_date_paid($order);
         $order->payment_complete($data['address']);
 
         $this->maybe_complete_virtual_order($order);
+
+        $paid_fiat = self::positive_amount($data['paid_amount_fiat'] ?? null);
+        if (!$was_paid && $order->is_paid() && $paid_fiat !== null && $order_total !== null
+            && bccomp(bcsub($paid_fiat, $order_total, 8), bcmul($order_total, '0.05', 10), 10) > 0) {
+            $order->add_order_note(__('The customer paid more than the order total. Please review the payments received.', 'blockbee'), false);
+        }
 
         // All processed, respond with *ok*
         die('*ok*');
     }
 
-    function process_callback_data($data, $order, $validation = false)
+    function process_callback_data($data, $order, $validation = false, $seen_at = null)
     {
         $coin = $data['coin'];
 
@@ -1152,6 +1441,14 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             }
         }
 
+        if (empty($history) && $order->get_meta('blockbee_timeout') === '') {
+            // An order still unpaid at upgrade keeps the current timeout once
+            // its first payment arrives; orders paid before the update stay unlimited.
+            $order->update_meta_data('blockbee_timeout', (int)$this->order_cancellation_timeout);
+        }
+
+        $was_confirmed = !empty($history[$data['uuid']]) && (int)($history[$data['uuid']]['pending'] ?? 1) === 0;
+
         if (empty($history[$data['uuid']])) {
             $conversion = json_decode(stripcslashes($data['value_coin_convert']), true);
 
@@ -1161,11 +1458,19 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 'value_paid_fiat' => $conversion[strtoupper($order->get_currency())],
                 'pending' => $data['pending']
             ];
-        } else {
+        } elseif ((int)$data['pending'] === 0) {
+            // Never back to pending: a late pending notice may follow the confirmed one.
             $history[$data['uuid']]['pending'] = $data['pending'];
         }
 
+        if ($seen_at !== null) {
+            // On a replay, keep the earlier of the stored time and the provider's first report.
+            $stored = !empty($history[$data['uuid']]['timestamp']) ? (int)$history[$data['uuid']]['timestamp'] : $seen_at;
+            $history[$data['uuid']]['timestamp'] = min($stored, $seen_at);
+        }
+
         $order->update_meta_data('blockbee_history', json_encode($history));
+        $this->sync_order_total($order);
         $order->save_meta_data();
 
         // A failed rate refresh in <= 1.6.2 could store a total of "0", and the
@@ -1212,16 +1517,9 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             die('*ok*');
         }
 
-        // Tolerance (clamped 0-10%) in bcmath. The old float maths turned a
-        // total below 0.0001 into "9.0E-5", which bcmath rejects.
-        $tolerance = min(10, max(0, (int)$order->get_meta('blockbee_tolerance')));
-        $total_due = bcdiv(bcmul($crypto_total, (string)(100 - $tolerance), 10), '100', 8);
-
-        $calc = $this->calc_order(
-            json_decode($order->get_meta('blockbee_history'), true),
-            $total_due,
-            $order->get_meta('blockbee_total_fiat')
-        );
+        // Only payments that came within the time limit complete the order.
+        $calc = $this->calc_in_time($order);
+        $expired = $this->is_expired($order);
 
         $remaining = $calc['remaining'];
         $remaining_pending = $calc['remaining_pending'];
@@ -1259,7 +1557,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                 '. TXID: ' . $data['txid_in']
             );
 
-            if ($remaining > 0) {
+            if ($remaining > 0 && !$expired && !$order->has_status('cancelled')) {
                 if ($remaining <= $min_tx) {
                     $order->add_order_note(__('Payment detected and confirmed. Customer still need to send', 'blockbee') . ' ' . $min_tx . ' ' . $crypto_coin, false);
                 } else {
@@ -1269,11 +1567,34 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         }
 
         if ($remaining <= 0) {
+            if (self::is_held($order) || (!$order->is_paid() && self::was_paid($order) && ($was_confirmed || (int)$data['pending'] !== 0))) {
+                $paid_now = $history[$data['uuid']]['value_paid'] ?? '0';
+                $counted = !empty($this->payments_in_time($order, [$history[$data['uuid']]]));
+                if (!$was_confirmed && (int)$data['pending'] === 0 && $counted
+                    && bccomp(bcadd(number_format($remaining, 8, '.', ''), (string)$paid_now, 8), '0', 8) > 0) {
+                    $order->add_order_note(__('The crypto payments received cover this order in full. It stays on hold until you change its status.', 'blockbee'), false);
+                }
+                $order->save();
+                if (!$validation) {
+                    die("*ok*");
+                }
+                return;
+            }
+
             /**
              * Changes the order Status to "completed"
              */
+            $was_paid = $order->is_paid();
+            if ($order->get_meta('blockbee_cancelled') === '1') {
+                $order->update_meta_data('blockbee_cancelled', '0');
+            }
+            $this->refresh_date_paid($order);
             $order->payment_complete($data['address_in']);
             $this->maybe_complete_virtual_order($order);
+
+            if (!$was_paid && $order->is_paid() && self::is_overpaid($history, $crypto_total, $order->get_meta('blockbee_min'))) {
+                $order->add_order_note(__('The customer paid more than the order total. Please review the payments received.', 'blockbee'), false);
+            }
 
             $order->save();
 
@@ -1282,6 +1603,17 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             } else {
                 return;
             }
+        }
+
+        if ($expired) {
+            $this->note_expired($order);
+            $order->save();
+
+            if (!$validation) {
+                die("*ok*");
+            }
+
+            return;
         }
 
         /**
@@ -1321,10 +1653,6 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
     public function maybe_enqueue_receipt_styles()
     {
-        if ($this->checkout_enabled) {
-            return;
-        }
-
         if (!function_exists('is_order_received_page') || !is_order_received_page()) {
             return;
         }
@@ -1367,6 +1695,10 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         }
 
         if ($order->get_payment_method() !== $this->id) {
+            return;
+        }
+
+        if ($order->get_meta('blockbee_checkout') === 'true') {
             return;
         }
 
@@ -1414,7 +1746,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
     {
         $this->disarm_early_thankyou();
 
-        if (WC_BlockBee_Gateway::$HAS_TRIGGERED || $this->checkout_enabled || !is_order_received_page()) {
+        if (WC_BlockBee_Gateway::$HAS_TRIGGERED || !is_order_received_page()) {
             return;
         }
 
@@ -1436,7 +1768,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
         $order_id = (int) $order_id;
         $order = wc_get_order($order_id);
-        if (!$order instanceof \WC_Order || $order->get_payment_method() !== $this->id || $order->has_status('failed')) {
+        if (!$order instanceof \WC_Order || $order->get_payment_method() !== $this->id || $order->has_status('failed') || $order->get_meta('blockbee_checkout') === 'true') {
             return;
         }
 
@@ -1505,21 +1837,37 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         }
         WC_BlockBee_Gateway::$HAS_TRIGGERED = true;
 
-        if ($this->checkout_enabled) {
+        $order = new \WC_Order($order_id);
+
+        if ($order->get_meta('blockbee_checkout') === 'true') {
             return;
         }
 
-        $order = new \WC_Order($order_id);
+        if (!$order->is_paid() && !$order->has_status(['pending', 'on-hold', 'cancelled'])) {
+            return;
+        }
+
         // run value conversion
         $updated = $this->refresh_value($order);
 
         if ($updated) {
-            $order = new \WC_Order($order_id);
+            $order = $this->fresh_order($order_id) ?: new \WC_Order($order_id);
         }
 
         $total = $order->get_total();
+        $is_paid = $order->is_paid();
+        $is_cancelled = !$is_paid && $order->has_status('cancelled');
+        $is_expired = !$is_paid && !$is_cancelled && $this->is_expired($order);
+        $is_processing = false;
+        if (!$is_paid && !$is_cancelled && !$is_expired
+            && !empty(json_decode((string)$order->get_meta('blockbee_history'), true))) {
+            $due = $this->calc_in_time($order);
+            $is_processing = $due !== null && $due['remaining_pending'] <= 0;
+        }
+        $show_payment_details = $total > 0 && !$is_paid && !$is_cancelled && !$is_expired && !$is_processing;
+
         $coins = self::load_coins();
-        $currency_symbol = get_woocommerce_currency_symbol();
+        $currency_symbol = get_woocommerce_currency_symbol($order->get_currency());
         $address_in = $order->get_meta('blockbee_address');
         $crypto_value = $order->get_meta('blockbee_total');
         $crypto_coin = $order->get_meta('blockbee_currency');
@@ -1549,7 +1897,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         $crypto_allowed_value = false;
 
         $conversion_timer = max(0, ((int)$order->get_meta('blockbee_last_price_update') + (int)$this->refresh_value_interval) - time());
-        $cancel_timer = $order->get_date_created()->getTimestamp() + (int)$this->order_cancellation_timeout - time();
+        $cancel_timer = max(0, (int)$this->payment_deadline($order) - time());
 
         if (in_array($crypto_coin, $allowed_to_value, true)) {
             $crypto_allowed_value = true;
@@ -1567,7 +1915,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         <div id="blockbee_payment_section" class="blockbee_payment-panel <?php echo esc_attr($color_scheme) ?>">
             <div class="blockbee_payment_details">
                 <?php
-                if ($total > 0) {
+                if ($show_payment_details) {
                     ?>
                     <div class="blockbee_payments_wrapper">
                         <?php if ($show_payment_prompt) { ?>
@@ -1658,7 +2006,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                                     </div>
                                     <?php
                                 }
-                                if ((int)$this->order_cancellation_timeout != 0) {
+                                if ($this->payment_deadline($order) !== null) {
                                     ?>
                                     <span class="blockbee_notification_cancel"
                                           data-text="<?php echo esc_attr__('Order will be cancelled in less than a minute.', 'blockbee'); ?>">
@@ -1761,7 +2109,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     </div>
                     <?php
                 }
-                if (self::is_zero_amount($total)) {
+                if (self::is_zero_amount($total) && !$is_cancelled && !$is_expired) {
                     ?>
                     <style>
                         .blockbee_payment_confirmed {
@@ -1772,7 +2120,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     <?php
                 }
                 ?>
-                <div class="blockbee_payment_processing" style="display: none;">
+                <div class="blockbee_payment_processing"<?php echo $is_processing ? '' : ' style="display: none;"'; ?>>
                     <div class="blockbee_payment_processing_icon">
                         <div class="blockbee_loader_payment_processing"></div>
                     </div>
@@ -1780,7 +2128,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     <h5><?php echo esc_attr__('Processing can take some time depending on the blockchain.', 'blockbee'); ?></h5>
                 </div>
 
-                <div class="blockbee_payment_confirmed" style="display: none;">
+                <div class="blockbee_payment_confirmed"<?php echo $is_paid ? '' : ' style="display: none;"'; ?>>
                     <div class="blockbee_payment_confirmed_icon">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
                             <path fill="#66BB6A"
@@ -1790,14 +2138,14 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     <h2><?php echo esc_attr__('Your payment has been confirmed!', 'blockbee'); ?></h2>
                 </div>
 
-                <div class="blockbee_payment_cancelled" style="display: none;">
+                <div class="blockbee_payment_cancelled"<?php echo ($is_cancelled || $is_expired) ? '' : ' style="display: none;"'; ?>>
                     <div class="blockbee_payment_cancelled_icon">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
                             <path fill="#c62828"
                                   d="M504 256c0 136.997-111.043 248-248 248S8 392.997 8 256C8 119.083 119.043 8 256 8s248 111.083 248 248zm-248 50c-25.405 0-46 20.595-46 46s20.595 46 46 46 46-20.595 46-46-20.595-46-46-46zm-43.673-165.346l7.418 136c.347 6.364 5.609 11.346 11.982 11.346h48.546c6.373 0 11.635-4.982 11.982-11.346l7.418-136c.375-6.874-5.098-12.654-11.982-12.654h-63.383c-6.884 0-12.356 5.78-11.981 12.654z"></path>
                         </svg>
                     </div>
-                    <h2><?php echo esc_attr__('Order has been cancelled due to lack of payment. Please don\'t send any payment to the address.', 'blockbee'); ?></h2>
+                    <h2><?php echo esc_attr($is_expired ? self::expired_message() : __('This order has been cancelled. Please don\'t send any payment to the address.', 'blockbee')); ?></h2>
                 </div>
                 <div class="blockbee_history" style="display: none;">
                     <table class="blockbee_history_fill">
@@ -1815,7 +2163,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                     </table>
                 </div>
                 <?php
-                if ($total > 0) {
+                if ($total > 0 && !$is_cancelled && !$is_expired) {
                     ?>
                     <div class="blockbee_progress">
                         <div class="blockbee_progress_icon waiting_payment done">
@@ -1825,7 +2173,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                             </svg>
                             <p><?php echo esc_attr__('Waiting for payment', 'blockbee'); ?></p>
                         </div>
-                        <div class="blockbee_progress_icon waiting_network">
+                        <div class="blockbee_progress_icon waiting_network<?php echo ($is_paid || $is_processing) ? ' done' : ''; ?>">
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="5" r="2.5"/>
                                 <circle cx="5.5" cy="18" r="2.5"/>
@@ -1834,7 +2182,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                             </svg>
                             <p><?php echo esc_attr__('Waiting for network confirmation', 'blockbee'); ?></p>
                         </div>
-                        <div class="blockbee_progress_icon payment_done">
+                        <div class="blockbee_progress_icon payment_done<?php echo $is_paid ? ' done' : ''; ?>">
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M5 12.5 9.5 17 19 7.5"/>
                             </svg>
@@ -1865,27 +2213,100 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
     {
         $order_timeout = (int)$this->order_cancellation_timeout;
 
-        if ($order_timeout === 0) {
-            return;
-        }
-
+        // Always check open orders that carry their own limit, even when the
+        // setting is now "Never" or longer than before.
         $order_ids = wc_get_orders(array(
             'status' => array('wc-on-hold'),
             'payment_method' => 'blockbee',
-            'date_created' => '<' . (time() - $order_timeout),
+            'meta_key' => 'blockbee_timeout',
+            'meta_value' => '0',
+            'meta_compare' => '>',
+            'meta_type' => 'NUMERIC',
             'limit' => -1,
             'return' => 'ids',
         ));
+
+        // Orders placed before this version have no blockbee_timeout meta:
+        // keep checking them against the current setting when it is not "Never".
+        if ($order_timeout > 0) {
+            $legacy_ids = wc_get_orders(array(
+                'status' => array('wc-on-hold'),
+                'payment_method' => 'blockbee',
+                'date_created' => '<' . (time() - $order_timeout),
+                'meta_key' => 'blockbee_timeout',
+                'meta_compare' => 'NOT EXISTS',
+                'limit' => -1,
+                'return' => 'ids',
+            ));
+
+            if (!empty($legacy_ids)) {
+                $order_ids = array_merge($order_ids, $legacy_ids);
+            }
+        }
 
         if (empty($order_ids)) {
             return;
         }
 
         foreach ($order_ids as $order_id) {
-            $order = wc_get_order($order_id);
+            $order = $this->fresh_order($order_id);
+            if ($order && $this->sync_order_total($order, false)) {
+                $this->refresh_value($order);
+            }
+            $this->expire_order($order_id);
+        }
+    }
 
-            if (!$order) {
-                continue;
+    /**
+     * Cancels an order nobody paid in time, or asks the store owner to review
+     * one that was only partly paid. Under the callback's lock, so a payment
+     * being recorded right now isn't cancelled; if the lock is taken, it returns
+     * false and the next poll or cron run tries again.
+     */
+    private function expire_order($order_id)
+    {
+        global $wpdb;
+        $lock_name = 'blockbee_order_' . (int)$order_id;
+        $locked = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 0));
+
+        if ((string)$locked === '0') {
+            return false;
+        }
+
+        try {
+            $order = $this->fresh_order($order_id);
+
+            if (!$order || $order->get_payment_method() !== $this->id
+                || !$order->has_status('on-hold')) {
+                return true;
+            }
+
+            // WooCommerce keeps date_paid when a paid order goes back on hold,
+            // and Checkout payments aren't in the history.
+            if ($order->get_date_paid()) {
+                return true;
+            }
+
+            $deadline = $this->payment_deadline($order);
+
+            if ($deadline === null) {
+                return true;
+            }
+
+            // Hosted Checkout closes its page 60 s after the limit and reports
+            // a payment only once it confirms: give it an extra hour to confirm.
+            if ($order->get_meta('blockbee_checkout') === 'true') {
+                $deadline += 60 + 3600;
+            }
+
+            if (time() <= $deadline) {
+                return true;
+            }
+
+            // A Checkout payment that came after the cancellation: the store
+            // owner decides (see validate_payment()).
+            if ($order->get_meta('blockbee_expired') === '1') {
+                return true;
             }
 
             // Do not cancel an order that already received a (pending or
@@ -1894,13 +2315,192 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             // no recorded payment at all are timed out.
             $history = json_decode($order->get_meta('blockbee_history'), true);
             if (!empty($history)) {
-                continue;
+                if ($this->is_expired($order)) {
+                    $this->note_expired($order);
+                }
+
+                return true;
             }
 
             $order->update_status('cancelled', __('Order cancelled due to lack of payment.', 'blockbee'));
             $order->update_meta_data('blockbee_cancelled', '1');
             $order->save();
+
+            return true;
+        } finally {
+            if ((string)$locked === '1') {
+                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name));
+            }
         }
+    }
+
+    /**
+     * When the time to pay for an order runs out, or null without a limit.
+     * Counts from when the customer chose to pay with crypto, not from when the
+     * order was made: an invoice may be paid days after the store sends it.
+     */
+    private function payment_deadline($order)
+    {
+        // The limit in force when the customer chose to pay: changing the setting
+        // must not change what an open order was promised.
+        $timeout = $order->get_meta('blockbee_timeout');
+
+        // Orders that already received a payment before this version keep the old
+        // rules (no deadline), while unpaid ones still expire as before.
+        if ($timeout === '' && !empty(json_decode((string)$order->get_meta('blockbee_history'), true))) {
+            return null;
+        }
+
+        $timeout = (int)($timeout === '' ? $this->order_cancellation_timeout : $timeout);
+
+        if ($timeout <= 0) {
+            return null;
+        }
+
+        $start = (int)$order->get_meta('blockbee_started_at');
+
+        // Orders placed before this version.
+        if ($start <= 0) {
+            $created = $order->get_date_created();
+            $start = $created ? $created->getTimestamp() : time();
+        }
+
+        return $start + $timeout;
+    }
+
+    private function deadline_passed($order)
+    {
+        $deadline = $this->payment_deadline($order);
+
+        return $deadline !== null && time() > $deadline;
+    }
+
+    /**
+     * The payments that count towards the order: those first seen within the
+     * time limit, even if they confirm later. Without this, a customer could
+     * pay a part, wait for a better rate and pay less than the order's value.
+     */
+    private function payments_in_time($order, $history)
+    {
+        $deadline = $this->payment_deadline($order);
+
+        if (empty($history)) {
+            return [];
+        }
+
+        if ($deadline === null) {
+            return $history;
+        }
+
+        return array_filter($history, function ($item) use ($deadline) {
+            return (int)($item['timestamp'] ?? 0) <= $deadline;
+        });
+    }
+
+    /**
+     * calc_order() over the payments that count and the total less the
+     * tolerance, or null when the order has no valid total.
+     */
+    private function calc_in_time($order)
+    {
+        $crypto_total = self::positive_amount($order->get_meta('blockbee_total'));
+
+        if ($crypto_total === null) {
+            return null;
+        }
+
+        $tolerance = min(10, max(0, (int)$order->get_meta('blockbee_tolerance')));
+        $in_time = $this->payments_in_time($order, json_decode($order->get_meta('blockbee_history'), true));
+        $total_fiat = $order->get_meta('blockbee_total_fiat');
+
+        $current = $this->calc_order(
+            $in_time,
+            self::amount_due($crypto_total, $tolerance),
+            $total_fiat
+        );
+
+        $previous_total = self::positive_amount($order->get_meta('blockbee_previous_total'));
+        $until = (int)$order->get_meta('blockbee_previous_total_until');
+
+        // Accept the previous price for 5 minutes after an update, only when
+        // payments seen up to that time cover it.
+        if ($previous_total !== null && $until > 0 && !empty($in_time)) {
+            $grace = array_filter($in_time, function ($item) use ($until) {
+                return (int)($item['timestamp'] ?? 0) <= $until;
+            });
+            $prev = $this->calc_order(
+                $grace,
+                self::amount_due($previous_total, $tolerance),
+                $total_fiat
+            );
+
+            if ($prev['remaining_pending'] <= 0 && $prev['remaining'] < $current['remaining']) {
+                return $prev;
+            }
+        }
+
+        return $current;
+    }
+
+    /**
+     * Whether confirmed payments exceed the current total (without tolerance)
+     * by more than 5% of it and by more than the coin's minimum.
+     */
+    private static function is_overpaid($history, $crypto_total, $min_tx)
+    {
+        if (empty($history)) {
+            return false;
+        }
+
+        $confirmed = '0';
+        foreach ($history as $item) {
+            if ((int)($item['pending'] ?? 1) === 0) {
+                $paid = self::positive_amount($item['value_paid'] ?? null);
+                if ($paid !== null) {
+                    $confirmed = bcadd($confirmed, $paid, 8);
+                }
+            }
+        }
+
+        $over = bcsub($confirmed, $crypto_total, 8);
+        $min = self::positive_amount($min_tx);
+
+        return bccomp($over, bcmul($crypto_total, '0.05', 10), 10) > 0
+            && bccomp($over, $min !== null ? $min : '0', 8) > 0;
+    }
+
+    /**
+     * Whether the time ran out before enough was paid. Not while payments that
+     * came in time, confirmed or not, cover the total.
+     */
+    private function is_expired($order)
+    {
+        if ($order->is_paid() || !$order->has_status(['on-hold', 'pending']) || !$this->deadline_passed($order)) {
+            return false;
+        }
+
+        $calc = $this->calc_in_time($order);
+
+        return $calc !== null && $calc['remaining_pending'] > 0;
+    }
+
+    private static function expired_message()
+    {
+        return __('The time to pay for this order has run out. Please don\'t send any more payments. If you already sent one, please contact the store.', 'blockbee');
+    }
+
+    /**
+     * Tells the store owner, once, that a partly paid order needs a decision.
+     */
+    private function note_expired($order)
+    {
+        if ($order->get_meta('blockbee_expired') === '1') {
+            return;
+        }
+
+        $order->add_order_note(__('The time to pay ran out before the order was fully paid, so it was not marked as paid. Please review the payments received.', 'blockbee'), false);
+        $order->update_meta_data('blockbee_expired', '1');
+        $order->save();
     }
 
     /**
@@ -1943,20 +2543,88 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             $currency = get_woocommerce_currency();
         }
 
+        $order_total = $order->get_total('edit');
+
         $total = self::positive_amount(\BlockBee\Utils\Api::get_conversion(
             $currency,
             $order->get_meta('blockbee_currency'),
-            $order->get_total('edit'),
+            $order_total,
             $this->disable_conversion,
             $tries,
             $timeout
         ));
 
         if ($total !== null) {
+            $previous = self::positive_amount($order->get_meta('blockbee_total'));
+            if ($previous !== null) {
+                $order->update_meta_data('blockbee_previous_total', $previous);
+                $order->update_meta_data('blockbee_previous_total_until', time() + 300);
+            }
             $order->update_meta_data('blockbee_total', $total);
+            $order->update_meta_data('blockbee_order_total', $order_total);
         }
 
         return $total;
+    }
+
+    /**
+     * Scales stored crypto totals when the order's fiat total changed, keeping
+     * the existing rate. Pass $apply = false to only check.
+     */
+    private function sync_order_total($order, $apply = true)
+    {
+        if ($order->is_paid()) {
+            return false;
+        }
+
+        $saved = self::positive_amount($order->get_meta('blockbee_order_total'));
+        $raw_total = $order->get_total('edit');
+        $current = self::positive_amount($raw_total);
+        $crypto_total = self::positive_amount($order->get_meta('blockbee_total'));
+
+        if ($saved === null || $current === null || $crypto_total === null || bccomp($current, $saved, 8) === 0) {
+            return false;
+        }
+
+        $scaled = self::positive_amount(bcdiv(bcmul($crypto_total, $current, 16), $saved, 8));
+        if ($scaled === null) {
+            return false;
+        }
+
+        if (!$apply) {
+            return true;
+        }
+
+        $order->update_meta_data('blockbee_total', $scaled);
+
+        $previous = self::positive_amount($order->get_meta('blockbee_previous_total'));
+        if ($previous !== null) {
+            $scaled_previous = self::positive_amount(bcdiv(bcmul($previous, $current, 16), $saved, 8));
+            if ($scaled_previous !== null) {
+                $order->update_meta_data('blockbee_previous_total', $scaled_previous);
+            }
+        }
+
+        $order->update_meta_data('blockbee_order_total', $raw_total);
+
+        return true;
+    }
+
+    /**
+     * The crypto total less the tolerance (0-10%), rounded up to 8 decimals.
+     * Rounding down could turn a tiny total into 0, which any payment, even one
+     * still pending, would cover.
+     */
+    private static function amount_due($crypto_total, $tolerance)
+    {
+        $scaled = bcmul($crypto_total, (string)(100 - $tolerance), 10);
+        $due = bcdiv($scaled, '100', 8);
+
+        if (bccomp(bcmul($due, '100', 10), $scaled, 10) < 0) {
+            $due = bcadd($due, '0.00000001', 8);
+        }
+
+        return $due;
     }
 
     function calc_order($history, $total, $total_fiat)
@@ -2030,7 +2698,8 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
     private function maybe_complete_virtual_order($order)
     {
-        if (!$this->virtual_complete) {
+        // payment_complete() leaves e.g. a refunded order as it is: so must this.
+        if (!$this->virtual_complete || !$order->is_paid()) {
             return;
         }
 
@@ -2145,7 +2814,7 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         // Blockchain portion for the coin actually being charged.
         $blockchain_fee = 0;
         $est = \BlockBee\Utils\Api::get_estimate($coin, $this->get_option('api_key'));
-        $currency = get_woocommerce_currency();
+        $currency = $order->get_currency() ?: get_woocommerce_currency();
         if (is_object($est) && isset($est->{$currency})) {
             $blockchain_fee = (float)$est->{$currency};
         }
@@ -2301,9 +2970,15 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
 
     function add_order_link($actions, $order)
     {
-        if ($order->has_status('on-hold') && $order->get_payment_method() === 'blockbee') {
+        if ($order->has_status('on-hold') && $order->get_payment_method() === 'blockbee' && $order->get_meta('blockbee_expired') !== '1') {
+            $is_checkout = $order->get_meta('blockbee_checkout') === 'true';
+
+            if ($is_checkout && $this->deadline_passed($order)) {
+                return $actions;
+            }
+
             $action_slug = 'blockbee_payment_url';
-            $link = esc_url($order->get_meta('blockbee_checkout') === 'true' ? $order->get_meta('blockbee_payment_url') : $order->get_checkout_order_received_url());
+            $link = esc_url($is_checkout ? $order->get_meta('blockbee_payment_url') : $order->get_checkout_order_received_url());
 
             $actions[$action_slug] = array(
                 'url' => $link,
@@ -2333,17 +3008,67 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         return $order_note;
     }
 
+    private function render_order_payment_details($order)
+    {
+        $coin = strtoupper(trim((string) $order->get_meta('blockbee_currency')));
+        $format = trim(get_option('date_format') . ' ' . get_option('time_format')) ?: 'Y-m-d H:i';
+        $total = $this->sync_order_total($order, false) ? '' : (string) $order->get_meta('blockbee_total');
+        $rows = array_filter([
+            [__('Cryptocurrency', 'blockbee'), $coin],
+            [__('Payment address', 'blockbee'), (string) $order->get_meta('blockbee_address')],
+            [__('Order total in crypto', 'blockbee'), $total !== '' ? trim($total . ' ' . $coin) : ''],
+        ], function ($r) {
+            return $r[1] !== '';
+        });
+
+        $history = json_decode((string) $order->get_meta('blockbee_history'), true);
+        $payments = [];
+        foreach (is_array($history) ? $history : [] as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $amount = isset($item['value_paid']) && is_scalar($item['value_paid']) ? (string) $item['value_paid'] : '';
+            $parts = array_filter([
+                trim($amount . ' ' . $coin),
+                isset($item['timestamp']) && is_numeric($item['timestamp']) && (int) $item['timestamp'] > 0 ? wp_date($format, (int) $item['timestamp']) : '',
+                !empty($item['pending']) ? __('Waiting for network confirmation', 'blockbee') : '',
+            ], 'strlen');
+            if ($parts) {
+                $payments[] = implode(' — ', $parts);
+            }
+        }
+        if (!$payments && ($paid = (string) $order->get_meta('blockbee_currency_amount')) !== '') {
+            $payments[] = trim($paid . ' ' . $coin);
+        }
+        if ($payments) {
+            $rows[] = [__('Payments received', 'blockbee'), $payments];
+        }
+        if (!$order->get_date_paid() && (string) $order->get_meta('blockbee_version') !== '') {
+            $deadline = $this->payment_deadline($order);
+            $rows[] = [__('Payment deadline', 'blockbee'), $deadline !== null ? wp_date($format, $deadline) : __('Never', 'blockbee')];
+        }
+
+        foreach ($rows as [$label, $value]) {
+            echo '<p class="form-field form-field-wide" style="overflow-wrap:anywhere"><strong>' . esc_html($label) . ':</strong>';
+            echo is_array($value) ? '<br/>' . implode('<br/>', array_map('esc_html', $value)) : ' ' . esc_html($value);
+            echo "</p>\n";
+        }
+    }
+
     function order_detail_validate_logs($order)
     {
         if (WC_BlockBee_Gateway::$HAS_TRIGGERED) {
             return;
         }
 
-        if ($order->is_paid()) {
+        if ($order->get_payment_method() !== 'blockbee') {
             return;
         }
 
-        if ($order->get_payment_method() !== 'blockbee') {
+        $this->render_order_payment_details($order);
+        WC_BlockBee_Gateway::$HAS_TRIGGERED = true;
+
+        if ($order->is_paid()) {
             return;
         }
 
@@ -2411,7 +3136,19 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
                                     }
                                 })).then(function (res) {
                                     return res && typeof res.text === 'function' ? res.text() : null;
-                                }).then(reload, reload);
+                                }).then(function (body) {
+                                    if (typeof body === 'string' && body) {
+                                        try {
+                                            var parsed = JSON.parse(body);
+                                            if (parsed && parsed.success === false && typeof parsed.data === 'string' && parsed.data && typeof window.alert === 'function') {
+                                                window.alert(parsed.data);
+                                            }
+                                        } catch (err) {
+                                            // Non-JSON reply only reloads.
+                                        }
+                                    }
+                                    reload();
+                                }, reload);
                             } catch (err) {
                                 reload();
                             }
@@ -2441,22 +3178,188 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
             })(<?php echo is_string($encoded_validate_config) ? $encoded_validate_config : '{}'; ?>);
         </script>
         <?php
-        WC_BlockBee_Gateway::$HAS_TRIGGERED = true;
+    }
+
+    /**
+     * The order as the database holds it now. WordPress keeps orders it has
+     * loaded in an in-request cache, so a plain wc_get_order() after taking the
+     * lock could return the state from before a callback finished.
+     */
+    private function fresh_order($order_id)
+    {
+        if (function_exists('clean_post_cache')) {
+            clean_post_cache($order_id);
+        }
+
+        // The order cache WooCommerce adds with HPOS.
+        $cache_class = 'Automattic\\WooCommerce\\Caches\\OrderCache';
+
+        if (function_exists('wc_get_container') && class_exists($cache_class)) {
+            try {
+                wc_get_container()->get($cache_class)->remove($order_id);
+            } catch (\Throwable $e) {
+                // No order cache to clear.
+            }
+        }
+
+        // WooCommerce's optional HPOS datastore cache (order data and meta).
+        if (class_exists('\\WC_Data_Store')) {
+            try {
+                \WC_Data_Store::load('order')->clear_cached_data([$order_id]);
+            } catch (\Throwable $e) {
+                // No datastore cache to clear.
+            }
+        }
+
+        $order = wc_get_order($order_id);
+
+        // With orders stored as posts, WooCommerce keeps the order's meta in one
+        // more cache, which clean_post_cache() doesn't clear.
+        if ($order) {
+            $order->read_meta_data(true);
+        }
+
+        return $order;
+    }
+
+    /**
+     * Whether the order was already paid in the current attempt (a newer
+     * payment attempt sets a later blockbee_started_at), whatever its status.
+     */
+    private static function was_paid($order)
+    {
+        $paid = $order->get_date_paid();
+
+        return $paid && $paid->getTimestamp() >= (int) $order->get_meta('blockbee_started_at');
+    }
+
+    /**
+     * Whether the order is on hold after already being paid in the current
+     * attempt (a newer payment attempt sets a later blockbee_started_at).
+     */
+    private static function is_held($order)
+    {
+        return $order->has_status('on-hold') && self::was_paid($order);
+    }
+
+    public static function note_held_order($order_id, $order = null)
+    {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order($order_id);
+
+        if ($order instanceof \WC_Order && $order->get_payment_method() === 'blockbee' && self::is_held($order)) {
+            $unpaid = empty(json_decode((string) $order->get_meta('blockbee_history'), true))
+                && empty(json_decode((string) $order->get_meta('blockbee_late_txid'), true))
+                && (string) $order->get_meta('blockbee_txids') === '';
+            $order->add_order_note(
+                $unpaid
+                    ? __('This order was marked as paid, but no crypto payment has been received. It stays on hold, even if the customer pays, until you change its status.', 'blockbee')
+                    : __('This order was already paid. It stays on hold until you change its status.', 'blockbee'),
+                false
+            );
+        }
+    }
+
+    /**
+     * Whether the order's confirmed payments cover its total due, tolerance
+     * included. Only reads: the history holds signed callback data only.
+     */
+    private function is_covered($order)
+    {
+        // Only an order still waiting for payment: never one that was already
+        // paid in this attempt (even if put back on hold or pending), or closed.
+        if ($order->is_paid() || !$order->has_status(['on-hold', 'pending'])
+            || $order->get_meta('blockbee_checkout') === 'true' || self::was_paid($order)) {
+            return false;
+        }
+
+        if (empty(json_decode($order->get_meta('blockbee_history'), true))) {
+            return false;
+        }
+
+        $calc = $this->calc_in_time($order);
+
+        return $calc !== null && $calc['remaining'] <= 0;
+    }
+
+    /**
+     * Refreshes an older payment date from an earlier attempt right before
+     * payment_complete(), so the new attempt can still be held later.
+     */
+    private function refresh_date_paid($order)
+    {
+        $valid = apply_filters('woocommerce_valid_order_statuses_for_payment_complete', ['on-hold', 'pending', 'failed', 'cancelled'], $order);
+        $paid = $order->get_date_paid();
+        if ($order->has_status($valid) && $paid && $paid->getTimestamp() < (int) $order->get_meta('blockbee_started_at')) {
+            $order->set_date_paid(time());
+        }
+    }
+
+    /**
+     * Marks the order paid when its confirmed payments already cover the total
+     * due. The callback normally does this, but a re-quote can lower the total
+     * below what was paid after the last callback, and then no callback comes
+     * to settle the order. The caller holds the order lock.
+     */
+    private function settle_if_covered($order)
+    {
+        if (!$this->is_covered($order)) {
+            return false;
+        }
+
+        $order->add_order_note(__('Confirmed payments cover the updated total. Order marked as paid.', 'blockbee'), false);
+        $this->refresh_date_paid($order);
+        $order->payment_complete($order->get_meta('blockbee_address'));
+        $this->maybe_complete_virtual_order($order);
+        $order->save();
+
+        return true;
+    }
+
+    /**
+     * settle_if_covered() for the status poll. Takes the order lock without
+     * waiting (if a callback or re-quote holds it, the next poll tries again)
+     * and re-reads the order under it.
+     */
+    private function settle_from_poll($order)
+    {
+        if (!$this->is_covered($order)) {
+            return false;
+        }
+
+        global $wpdb;
+        $lock_name = 'blockbee_order_' . (int)$order->get_id();
+        $locked = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 0));
+
+        if ((string)$locked === '0') {
+            return false;
+        }
+
+        try {
+            $fresh = $this->fresh_order($order->get_id());
+
+            return $fresh ? $this->settle_if_covered($fresh) : false;
+        } finally {
+            if ((string)$locked === '1') {
+                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name));
+            }
+        }
     }
 
     function refresh_value($order)
     {
-        $value_refresh = (int)$this->refresh_value_interval;
-
-        // thankyou_page() calls this unconditionally; a paid order is never re-quoted.
-        if ($value_refresh === 0 || $order->is_paid()) {
+        // thankyou_page() calls this unconditionally; paid and cancelled orders stay as they are.
+        if ($order->is_paid() || !$order->has_status(['on-hold', 'pending'])) {
             return false;
         }
 
+        $value_refresh = (int)$this->refresh_value_interval;
         $last_price_update = $order->get_meta('blockbee_last_price_update');
+        $interval_elapsed = $value_refresh > 0
+            && !empty($last_price_update)
+            && (int)$last_price_update + $value_refresh < time();
 
-        // Nothing to do until a full refresh interval has actually elapsed.
-        if (empty($last_price_update) || (int)$last_price_update + $value_refresh >= time()) {
+        // Nothing to do until a refresh interval elapsed or the order total changed.
+        if (!$interval_elapsed && !$this->sync_order_total($order, false)) {
             return false;
         }
 
@@ -2492,20 +3395,32 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
     private function refresh_value_locked($order_id, $value_refresh)
     {
         // Re-read under the lock: another request may have just refreshed.
-        $order = wc_get_order($order_id);
+        $order = $this->fresh_order($order_id);
 
-        if (!$order) {
+        // It may have been paid or cancelled meanwhile.
+        if (!$order || $order->is_paid() || !$order->has_status(['on-hold', 'pending'])) {
             return false;
         }
 
-        if ((int)$order->get_meta('blockbee_last_price_update') + $value_refresh >= time()) {
+        $last_price_update = $order->get_meta('blockbee_last_price_update');
+        $interval_elapsed = $value_refresh > 0
+            && !empty($last_price_update)
+            && (int)$last_price_update + $value_refresh < time();
+
+        // Scale first so any price quote after it records the scaled total as
+        // the previous price, and a failed quote cannot lose the change.
+        $scaled = $this->sync_order_total($order);
+
+        if (!$scaled && !$interval_elapsed) {
             return true;
         }
 
-        // Claim the slot before any API call, so polls that arrive during a
-        // slow /convert/ don't start their own re-quote. This also resets the
-        // on-page countdown, whether or not the quote below succeeds.
-        $order->update_meta_data('blockbee_last_price_update', time());
+        if ($interval_elapsed) {
+            // Claim the slot before any API call, so polls that arrive during a
+            // slow /convert/ don't start their own re-quote. This also resets the
+            // on-page countdown, whether or not the quote below succeeds.
+            $order->update_meta_data('blockbee_last_price_update', time());
+        }
         $order->save_meta_data();
 
         $min_tx = (float)$order->get_meta('blockbee_min');
@@ -2514,46 +3429,67 @@ class WC_BlockBee_Gateway extends \WC_Payment_Gateway {
         $order_total = $order->get_total('edit');
         $stored_total = self::positive_amount($order->get_meta('blockbee_total'));
 
-        if ($stored_total === null) {
-            // No valid quote stored (1.6.2 and earlier saved "0" after a failed
-            // refresh): nothing to protect, so always try to re-quote, even
-            // with a payment in flight.
-            $requote = true;
-        } else {
-            // Re-quote only when it is safe to change the amount owed, i.e. no
-            // unconfirmed payment is in flight. $remaining counts confirmed txs
-            // only; $remaining_pending counts pending ones too, so they differ
-            // exactly while a payment is unconfirmed.
-            $calc = $this->calc_order($history, $stored_total, $order_total);
-            $requote = $calc['remaining'] === $calc['remaining_pending'] && $calc['remaining_pending'] > 0;
+        $tries = 1;
+        $timeout = 10;
+        $renew_qr = $scaled;
+        $crypto_total = $stored_total;
+
+        if ($interval_elapsed) {
+            if ($stored_total === null) {
+                // No valid quote stored (1.6.2 and earlier saved "0" after a failed
+                // refresh): nothing to protect, so always try to re-quote, even
+                // with a payment in flight.
+                $requote = true;
+            } else {
+                // Re-quote only when it is safe to change the amount owed, i.e. no
+                // unconfirmed payment is in flight. $remaining counts confirmed txs
+                // only; $remaining_pending counts pending ones too, so they differ
+                // exactly while a payment is unconfirmed.
+                $calc = $this->calc_order($history, $stored_total, $order_total);
+                // Never after the time limit or on a held paid order: the last price stands.
+                $requote = !$this->deadline_passed($order) && !self::is_held($order)
+                    && $calc['remaining'] === $calc['remaining_pending'] && $calc['remaining_pending'] > 0;
+            }
+
+            if ($requote) {
+                // This runs inside a shopper's request (the status poll or the
+                // thank-you page), so each API call gets one 10 s try instead of
+                // 3 x 30 s. A failed quote just waits for the next interval.
+                // null = the quote failed: keep the previous total and QR code.
+                $quoted = $this->requote_total($order, $tries, $timeout);
+
+                if ($quoted !== null) {
+                    $crypto_total = $quoted;
+                    $renew_qr = true;
+                }
+            }
         }
 
-        if ($requote) {
-            // This runs inside a shopper's request (the status poll or the
-            // thank-you page), so each API call gets one 10 s try instead of
-            // 3 x 30 s. A failed quote just waits for the next interval.
-            $tries = 1;
-            $timeout = 10;
+        if ($renew_qr && $crypto_total !== null) {
+            $calc_new = $this->calc_order($history, $crypto_total, $order_total);
+            $remaining_new = $calc_new['remaining_pending'];
 
-            // null = the quote failed: keep the previous total and QR code.
-            $crypto_total = $this->requote_total($order, $tries, $timeout);
+            if ($remaining_new > 0) {
+                $qr_value = $remaining_new <= $min_tx ? $min_tx : $remaining_new;
+                $qr = \BlockBee\Utils\Api::get_static_qrcode($order->get_meta('blockbee_address'), $order->get_meta('blockbee_currency'), number_format($qr_value, 8, '.', ''), $apikey, $this->qrcode_size, $tries, $timeout);
 
-            if ($crypto_total !== null) {
-                $calc_new = $this->calc_order($history, $crypto_total, $order_total);
-                $remaining_new = $calc_new['remaining_pending'];
-
-                if ($remaining_new > 0) {
-                    $qr_value = $remaining_new <= $min_tx ? $min_tx : $remaining_new;
-                    $qr = \BlockBee\Utils\Api::get_static_qrcode($order->get_meta('blockbee_address'), $order->get_meta('blockbee_currency'), number_format($qr_value, 8, '.', ''), $apikey, $this->qrcode_size, $tries, $timeout);
-
-                    if (is_array($qr) && !empty($qr['qr_code'])) {
-                        $order->update_meta_data('blockbee_qr_code_value', $qr['qr_code']);
+                if (is_array($qr) && !empty($qr['qr_code'])) {
+                    $order->update_meta_data('blockbee_qr_code_value', $qr['qr_code']);
+                } elseif ($scaled) {
+                    // Never keep a QR code with the old amount; fall back to the address-only code.
+                    $plain_qr = $order->get_meta('blockbee_qr_code');
+                    if (!empty($plain_qr)) {
+                        $order->update_meta_data('blockbee_qr_code_value', $plain_qr);
                     }
                 }
             }
         }
 
         $order->save_meta_data();
+
+        // A re-quote or lowered total can put the total below what was already
+        // paid, and no callback may come after it: settle the order here.
+        $this->settle_if_covered($order);
 
         return true;
     }

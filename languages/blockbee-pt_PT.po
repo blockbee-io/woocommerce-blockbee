@@ -681,3 +681,83 @@ msgstr "Mostrar apenas o código QR do endereço"
 #: controllers/BlockBee.php
 msgid "Hides the QR code with the amount on the Checkout page."
 msgstr "Esconde o código QR com o valor na página de Checkout."
+
+#: controllers/BlockBee.php
+msgid "A partly paid order is not cancelled: its price stops updating and it waits for your review. With \"Never\", customers can wait for a better rate before paying the rest, at your own risk."
+msgstr "Uma encomenda paga parcialmente não é cancelada: o preço deixa de ser atualizado e a encomenda fica a aguardar a sua revisão. Com «Nunca», os clientes podem esperar por uma taxa de câmbio melhor antes de pagarem o resto, e o risco é da loja."
+
+#: controllers/BlockBee.php
+msgid "A payment was confirmed after this order was cancelled. Please review it."
+msgstr "Foi confirmado um pagamento após o cancelamento desta encomenda. Por favor, reveja-o."
+
+#: controllers/BlockBee.php
+msgid "A payment was sent to the address of an earlier attempt to pay this order, so it was not counted. Please review it."
+msgstr "Foi enviado um pagamento para o endereço de uma tentativa anterior de pagar esta encomenda, pelo que não foi tido em conta. Por favor, reveja-o."
+
+#: controllers/BlockBee.php
+msgid "Confirmed payments cover the updated total. Order marked as paid."
+msgstr "Os pagamentos confirmados cobrem o total atualizado. Encomenda marcada como paga."
+
+#: controllers/BlockBee.php
+msgid "The time to pay for this order has run out. Please don't send any more payments. If you already sent one, please contact the store."
+msgstr "O prazo para pagar esta encomenda terminou. Por favor, não envie mais pagamentos. Se já enviou um, contacte a loja."
+
+#: controllers/BlockBee.php
+msgid "The time to pay ran out before the order was fully paid, so it was not marked as paid. Please review the payments received."
+msgstr "O prazo para pagamento terminou antes de a encomenda ficar totalmente paga, pelo que não foi marcada como paga. Por favor, reveja os pagamentos recebidos."
+
+#: controllers/BlockBee.php
+msgid "This payment was confirmed after the order was cancelled for lack of payment. Please review it."
+msgstr "Este pagamento foi confirmado após a encomenda ter sido cancelada por falta de pagamento. Por favor, reveja-o."
+
+#: controllers/BlockBee.php
+msgid "This order has been cancelled. Please don't send any payment to the address."
+msgstr "Esta encomenda foi cancelada. Por favor, não envie nenhum pagamento para o endereço."
+
+#: controllers/BlockBee.php
+msgid "A payment was confirmed after this order was already paid. Please review it."
+msgstr "Foi confirmado um pagamento quando esta encomenda já estava paga. Por favor, reveja-o."
+
+#: controllers/BlockBee.php
+msgid "The payments could not be checked. Please try again. If it keeps failing, check the plugin settings."
+msgstr "Não foi possível verificar os pagamentos. Por favor, tente novamente. Se o problema persistir, verifique as definições do plugin."
+
+#: controllers/BlockBee.php
+msgid "The customer paid more than the order total. Please review the payments received."
+msgstr "O cliente pagou mais do que o total da encomenda. Por favor, reveja os pagamentos recebidos."
+
+#: controllers/BlockBee.php
+msgid "The order total was raised after the Checkout page was created, so this payment doesn't cover it. Please review it."
+msgstr "O total da encomenda foi aumentado depois de a página do Checkout ter sido criada, por isso este pagamento não o cobre. Por favor, reveja-o."
+
+#: controllers/BlockBee.php:2943
+msgid "Payment address"
+msgstr "Endereço de pagamento"
+
+#: controllers/BlockBee.php:2943
+msgid "Order total in crypto"
+msgstr "Total da encomenda em criptomoeda"
+
+#: controllers/BlockBee.php:2943
+msgid "Payments received"
+msgstr "Pagamentos recebidos"
+
+#: controllers/BlockBee.php:2943
+msgid "Payment deadline"
+msgstr "Prazo de pagamento"
+
+#: controllers/BlockBee.php:2943
+msgid "Cryptocurrency"
+msgstr "Criptomoeda"
+
+#: controllers/BlockBee.php:3190
+msgid "This order was already paid. It stays on hold until you change its status."
+msgstr "Esta encomenda já estava paga. Continua em espera até que altere o estado."
+
+#: controllers/BlockBee.php:3238
+msgid "This order was marked as paid, but no crypto payment has been received. It stays on hold, even if the customer pays, until you change its status."
+msgstr "Esta encomenda foi marcada como paga, mas não foi recebido nenhum pagamento em criptomoeda. Continua em espera, mesmo que o cliente pague, até que altere o estado."
+
+#: controllers/BlockBee.php:3238
+msgid "The crypto payments received cover this order in full. It stays on hold until you change its status."
+msgstr "Os pagamentos em criptomoeda recebidos cobrem o valor total desta encomenda. Continua em espera até que altere o estado."

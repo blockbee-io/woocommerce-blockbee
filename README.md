@@ -8,7 +8,7 @@ Accept Bitcoin, Ethereum, USDT, USDC, Solana and other cryptocurrency payments i
 ```
 PHP >= 7.4
 WordPress >= 7.0
-WooCommerce >= 11.1
+WooCommerce >= 11.2
 ```
 
 ### Description
@@ -390,7 +390,33 @@ The easiest and fastest way is via our live chat on our [website](https://blockb
 * Clearer QR code setting labels
 * Translation updates
 
+#### 2.0.2
+* New installs now cancel unpaid orders after 1 hour by default. Your saved setting does not change
+* Partly paid orders now wait for your review when the time to pay runs out
+* Payments that are too large, or arrive late, twice or to an old address, are now noted on the order
+* Payments that arrive within 5 minutes of a price update are now accepted at the previous price
+* If you change the total of an unpaid order, the amount to pay now changes with it
+* Checkout orders whose total was raised before the payment now wait for your review
+* Checkout orders now get an extra hour to confirm before they are cancelled
+* Fixed orders that stayed unpaid after a second payment attempt or a price update
+* Unpaid orders are now cancelled on time instead of up to an hour late
+* Fixed "Check for Callbacks" not finding payments
+* Fixed the service fee that was sometimes missing with Checkout
+* Fixed the payment page of open orders after Checkout is switched on or off
+* The payment details of an order are now read-only on the order page
+* Paid orders that you put on hold now stay on hold until you change them
+* Fixed payments that could be lost when the shop updated an order page opened before the payment
+* Fixed paid orders being cancelled after the shop put them on hold
+* The first quote now always uses the order's currency
+* The block checkout now accepts orders worth exactly the minimum
+* Closed orders no longer show the payment details
+* Translation updates
+* Minor bugfixes
+
 ### Upgrade Notice
+
+#### 2.0.2
+* New installs now cancel unpaid orders after 1 hour by default; your saved setting does not change. Partly paid orders now wait for your review when the time to pay runs out.
 
 #### 2.0.0
 * Redesigned payment page. The “QR Code by default” setting was removed. Available QR codes now appear automatically while payment is due.

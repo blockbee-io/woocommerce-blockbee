@@ -30,35 +30,51 @@
         return false;
     };
 
-    const updateCoin = async (coin, selected = false) => {
-        try {
-            await apiFetch({
-                path: '/blockbee/v1/update-coin',
-                method: 'POST',
-                headers: {
-                    'X-WP-Nonce': blockbeeData.nonce,
-                },
-                data: {
-                    coin: coin,
-                    selected: selected
-                },
-            })
-        } catch (e) {
-            //
-        }
-    }
+    window.blockbeeCryptapiQueue = window.blockbeeCryptapiQueue || Promise.resolve();
+
+    const updateCoin = (coin, selected = false) => {
+        // Share one queue across BlockBee and CryptAPI so switching between
+        // them cannot finish out of order, and refresh the cart only after the
+        // last queued request so an earlier refresh cannot overwrite the
+        // session while another update is running.
+        const run = async () => {
+            try {
+                await apiFetch({
+                    path: '/blockbee/v1/update-coin',
+                    method: 'POST',
+                    headers: {
+                        'X-WP-Nonce': blockbeeData.nonce,
+                    },
+                    data: {
+                        coin: coin,
+                        selected: selected
+                    },
+                });
+            } catch (e) {
+                //
+            }
+        };
+
+        const next = window.blockbeeCryptapiQueue.then(run).then(() => window.blockbeeCryptapiQueue === next);
+        window.blockbeeCryptapiQueue = next;
+        return next;
+    };
 
     const Content = ({ eventRegistration, emitResponse }) => {
         const { invalidateResolutionForStore} = useDispatch('wc/store/cart');
 
         useEffect(() => {
-            updateCoin('none', true).then(() => {
-                invalidateResolutionForStore('getCart');
+            updateCoin('none', true).then((isLast) => {
+                if (isLast) {
+                    invalidateResolutionForStore('getCart');
+                }
             })
 
             return () => {
-                updateCoin('none', false).then(() => {
-                    invalidateResolutionForStore('getCart');
+                updateCoin('none', false).then((isLast) => {
+                    if (isLast) {
+                        invalidateResolutionForStore('getCart');
+                    }
                 })
             };
         }, [])
@@ -70,8 +86,10 @@
 
             useEffect(() => {
                 if (selectedCoin) {
-                    updateCoin(selectedCoin, true).then(() => {
-                        invalidateResolutionForStore('getCart');
+                    updateCoin(selectedCoin, true).then((isLast) => {
+                        if (isLast) {
+                            invalidateResolutionForStore('getCart');
+                        }
                     }).catch((error) => {
                         console.error('Failed to update session:', error);
                     })
@@ -229,8 +247,10 @@
         const { invalidateResolutionForStore } = useDispatch('wc/store/cart');
 
         useEffect(() => {
-            updateCoin('none', false).then(() => {
-                invalidateResolutionForStore('getCart');
+            updateCoin('none', false).then((isLast) => {
+                if (isLast) {
+                    invalidateResolutionForStore('getCart');
+                }
             })
         }, [])
 
